@@ -293,9 +293,11 @@ def build_tutorials():
             tocf = frame("contents", f'<div class="toc">{toc}</div>') if t.get("toc") and "<li>" in toc else ""
             math = t.get("math", False)
             aside = stack(frame("series", side, cls="plain"), tocf, cls="sticky")
+            prose = "prose wide" if t.get("wide") else "prose"  # wide: interactive pages use the full column
+            scripts = (KATEX_JS if math else "") + "".join(MODULE.format(m, VERSION) for m in t.get("modules", []))
             page(t["url"], t["title"], head(esc(t["title"]), ("tutorials", "/tutorials/"))
-                 + grid("side", aside, f'<div class="prose">{body}</div>'), t.get("summary", ""),
-                 head=KATEX_HEAD if math else "", scripts=KATEX_JS if math else "")
+                 + grid("side", aside, f'<div class="{prose}">{body}</div>'), t.get("summary", ""),
+                 head=KATEX_HEAD if math else "", scripts=scripts)
             out.append(t)
     return out
 
