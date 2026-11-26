@@ -1,0 +1,17 @@
+# Cloudflare Pages redirects: keep URLs of the old Hugo site working.
+/en/*                    /:splat                                   301
+/fr/*                    /                                         301
+/en                      /                                         301
+/fr                      /                                         301
+/authors/*               /about/                                   301
+/home/*                  /                                         301
+/courses/*               /tutorials/                               301
+/tutorials/example/*     /tutorials/                               301
+/tutorials/trfs/page/*   /tutorials/trfs/                          301
+/talk/page/*             /talk/                                    301
+/post/page/*             /post/                                    301
+/talk/example/           /talk/                                    301
+/post/getting-started/   /post/                                    301
+/publication/example/    /publication/                             301
+/media/DecodingComprehension_HugoWeissbart.pdf  /pdfs/DecodingComprehension_HugoWeissbart.pdf  301
+/publication/modulation_sin/modulation_SiN.pdf  /pdfs/modulation_SiN.pdf  301

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css?v={{v}}">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+{{head}}
+</head>
+<body>
+<a class="skip" href="#main">skip to content</a>
+<header class="site-head">
+  <a class="name" href="/">hugo weissbart</a>
+  <span class="sub">neurobiology of language · oscillations · models</span>
+  <button class="theme" type="button" aria-label="colour theme">[auto]</button>
+</header>
+<nav class="main" aria-label="main">{{nav}}</nav>
+<main id="main">
+{{content}}
+</main>
+<footer class="site-foot">
+  <span>© {{year}} hugo weissbart · <a href="/about/">contact</a></span>
+  <span>hand-built · <a href="https://github.com/Hugo-W/hugoweissbart.com">source</a> · {{built}}</span>
+</footer>
+<script src="/js/site.js?v={{v}}" defer></script>
+{{scripts}}
+</body>
+</html>
