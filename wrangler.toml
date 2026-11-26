@@ -1,0 +1,10 @@
+# Static site on Cloudflare Workers (static assets only, no Worker code).
+# Deploy: python build.py && npx wrangler deploy
+name = "site"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+not_found_handling = "404-page"   # serves public/404.html
+html_handling = "auto-trailing-slash"
