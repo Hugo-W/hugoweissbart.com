@@ -1,6 +1,5 @@
-# IDEs
-.idea/
-
-# Hugo
-/resources/
 public/
+__pycache__/
+.venv/
+.idea/
+*~

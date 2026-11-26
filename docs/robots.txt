@@ -1,3 +1,0 @@
-User-agent: *
-
-Sitemap: https://hugoweissbart.com/sitemap.xml
