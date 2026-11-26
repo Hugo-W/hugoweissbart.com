@@ -124,8 +124,16 @@ main { counter-reset: frame; }
   .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid.side { grid-template-columns: minmax(26ch, 36ch) minmax(0, 1fr); } /* sidebar | main */
   .grid.main-side { grid-template-columns: minmax(0, var(--measure)) minmax(0, 1fr); }
-  .grid.home { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hello papers" "log papers"; }
+  .grid.home { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hello papers" "hello log"; align-items: stretch; }
   .home .hello { grid-area: hello; } .home .papers { grid-area: papers; } .home .log { grid-area: log; }
+  /* landing page has a finite height: the hello box sets the row height,
+     the lists fill it and scroll inside their frame */
+  .home .papers, .home .log { contain: size; }
+  .home .papers, .home .log { display: flex; flex-direction: column; }
+  .home .papers > ol, .home .log > ol {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 1ch;
+    scrollbar-width: thin; scrollbar-color: var(--faint) transparent;
+  }
   .sticky { position: sticky; top: 1.5rem; }
 }
 @media (min-width: 1450px) {
