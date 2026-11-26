@@ -4,7 +4,7 @@ import { flow } from "./sketches/flow.js";
 import { boids } from "./sketches/boids.js";
 import { dla } from "./sketches/dla.js";
 
-const SKETCHES = { flow: () => flow({ fade: 0.05 }), boids, dla, "dla-center": () => dla({ seeds: "center", cell: 3 }) };
+const SKETCHES = { flow: () => flow({ trail: 50 }), boids, dla, "dla-center": () => dla({ seeds: "center", cell: 3 }) };
 
 for (const host of document.querySelectorAll("[data-sketch]")) {
   const make = SKETCHES[host.dataset.sketch];

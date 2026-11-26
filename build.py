@@ -327,7 +327,7 @@ def build_about(about):
 def build_lab():
     meta, body = load(CONTENT / "lab.md")
     sketches = grid("three",
-                    canvas_frame("flow field", "flow", "perlin flow · trails", "move: vortex · click: clear"),
+                    canvas_frame("flow field", "flow", "perlin flow · trails", "move: vortex · click: reseed"),
                     canvas_frame("flock", "boids", "boids · reynolds 1987", "move: predator · click: scatter"),
                     canvas_frame("aggregate", "dla", "diffusion-limited aggregation", "click: new seed"))
     page("/lab/", "lab", head(esc(meta.get("title", "lab")), lede=esc(meta.get("summary", "")))
