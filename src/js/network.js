@@ -1,198 +1,225 @@
-// Home sketch: the site as a network of coupled phase oscillators (Kuramoto),
-// rendered as ASCII. Sections are hub nodes (real links). An edge is only drawn
-// when its two ends are in phase, so "connectivity" appears as synchrony.
+// Home sketch: the site as a network of coupled phase oscillators (Kuramoto).
 //
 //   dθi/dt = ωi + (Ki / deg i) Σ_j A_ij sin(θj − θi)
 //
-// Ki rises near the cursor and around a hovered hub; clicking empty space kicks
-// nearby phases apart. Draft of the "navigate through a brain network" idea —
-// the 3D parcellated brain would replace the layout, the dynamics can stay.
-(() => {
-  const host = document.getElementById("net");
-  if (!host) return;
-  const pre = host.querySelector("pre");
+// Sections are hub nodes (real <a> links laid over the canvas). Edges are
+// drawn as right-angle routes and only appear when their two ends are in
+// phase; a node that fires sends a spike along its synced edges.
+// Ki rises around the cursor and around a hovered hub; a click kicks phases apart.
+// Draft of the "navigate a brain network" idea: a parcellated cortex could
+// replace this layout, the dynamics stay.
+import { sketch, rng } from "./lib/canvas.js";
+
+const host = document.getElementById("net");
+if (host) {
+  const canvas = host.querySelector("canvas");
   const status = document.getElementById("net-status");
   const hubsDef = JSON.parse(host.dataset.hubs || "[]");
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const TAU = 2 * Math.PI;
+  const K0 = 0.4, KMOUSE = 4.5, KHUB = 6, SIGMA = 120, SPEED = 260;
 
-  // deterministic layout: same network on every visit
-  let seed = 7;
-  const rand = () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const gauss = () => Math.sqrt(-2 * Math.log(rand() + 1e-9)) * Math.cos(2 * Math.PI * rand());
+  let nodes = [], edges = [], spikes = [], focus = -1;
+  const hist = new Float32Array(240); // order parameter history (sparkline)
+  let histI = 0;
 
-  // ── nodes in normalised [0,1]² coordinates ───────────────────────────
-  const nodes = hubsDef.map((h, i) => {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / hubsDef.length + 0.35;
-    return { u: 0.5 + 0.37 * Math.cos(a), v: 0.5 + 0.36 * Math.sin(a), hub: h };
-  });
-  const N = 56;
-  for (let tries = 0; nodes.length < N && tries < 5000; tries++) {
-    const u = 0.03 + 0.94 * rand(), v = 0.06 + 0.88 * rand();
-    if (nodes.every((n) => Math.hypot((n.u - u) * 2.2, n.v - v) > (n.hub ? 0.16 : 0.085))) nodes.push({ u, v });
-  }
-  for (const n of nodes) {
-    n.theta = 2 * Math.PI * rand();
-    n.omega = 1.3 + 0.45 * gauss(); // rad/s
-    n.nb = [];
-  }
-  // k-nearest-neighbour graph (+ a few long-range shortcuts: small world)
-  const d2 = (a, b) => ((a.u - b.u) * 2.2) ** 2 + (a.v - b.v) ** 2;
-  const edges = new Set();
-  const link = (i, j) => {
-    if (i === j) return;
-    const key = i < j ? `${i}-${j}` : `${j}-${i}`;
-    if (edges.has(key)) return;
-    edges.add(key);
-    nodes[i].nb.push(j);
-    nodes[j].nb.push(i);
-  };
-  nodes.forEach((n, i) => {
-    const k = n.hub ? 4 : 2;
-    nodes.map((m, j) => [d2(n, m), j]).sort((a, b) => a[0] - b[0]).slice(1, k + 1).forEach(([, j]) => link(i, j));
-  });
-  for (let s = 0; s < 4; s++) link(Math.floor(rand() * nodes.length), Math.floor(rand() * nodes.length));
-  const E = [...edges].map((k) => k.split("-").map(Number));
-
-  // ── geometry (characters) ─────────────────────────────────────────────
-  let cols = 0, rows = 0, cw = 8, lh = 15;
-  const measure = () => {
-    const probe = document.createElement("span");
-    probe.textContent = "M".repeat(20);
-    pre.append(probe);
-    cw = probe.getBoundingClientRect().width / 20 || 8;
-    probe.remove();
-    lh = parseFloat(getComputedStyle(pre).lineHeight) || 15;
-    cols = Math.max(20, Math.floor(host.clientWidth / cw));
-    rows = host.clientWidth < 500 ? 22 : 20;
-    for (const n of nodes) {
-      n.x = Math.round(n.u * (cols - 1));
-      n.y = Math.round(n.v * (rows - 1));
-    }
-    placeHubs();
-  };
-
-  // hub labels are real <a> elements laid over the ASCII
-  const hubEls = [];
-  let focus = -1;
-  nodes.forEach((n, i) => {
-    if (!n.hub) return;
+  // ── hub links ───────────────────────────────────────────────────
+  const hubEls = hubsDef.map((h, i) => {
     const a = document.createElement("a");
     a.className = "hub";
-    a.href = n.hub.href;
-    a.textContent = n.hub.label;
-    a.addEventListener("pointerenter", () => { focus = i; });
-    a.addEventListener("pointerleave", () => { focus = -1; });
-    a.addEventListener("focus", () => { focus = i; });
-    a.addEventListener("blur", () => { focus = -1; });
+    a.href = h.href;
+    a.textContent = h.label;
+    const on = () => { focus = i; }, off = () => { focus = -1; };
+    a.addEventListener("pointerenter", on);
+    a.addEventListener("pointerleave", off);
+    a.addEventListener("focus", on);
+    a.addEventListener("blur", off);
     host.append(a);
-    hubEls.push([a, n]);
-  });
-  function placeHubs() {
-    for (const [a, n] of hubEls) {
-      a.style.left = `${(n.x + 0.5) * cw}px`;
-      a.style.top = `${(n.y + 0.5) * lh}px`;
-    }
-  }
-
-  // ── interaction ─────────────────────────────────────────────────────
-  let mx = -1e4, my = -1e4;
-  const pointer = (e) => {
-    const r = host.getBoundingClientRect();
-    mx = e.clientX - r.left;
-    my = e.clientY - r.top;
-  };
-  host.addEventListener("pointermove", pointer);
-  host.addEventListener("pointerleave", () => { mx = my = -1e4; });
-  host.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("a")) return;
-    pointer(e);
-    for (const n of nodes) { // kick: scramble phases near the click
-      const d = Math.hypot((n.x + 0.5) * cw - mx, (n.y + 0.5) * lh - my);
-      if (d < 140) n.theta += Math.PI * (rand() * 2 - 1) * (1 - d / 140) * 2;
-    }
+    return a;
   });
 
-  // ── dynamics ────────────────────────────────────────────────────────
-  const K0 = 0.35, KMOUSE = 4.0, KHUB = 5.0, SIGMA = 110;
-  const dth = new Float64Array(nodes.length);
-  const step = (dt) => {
-    const nearFocus = new Set(focus >= 0 ? [focus, ...nodes[focus].nb] : []);
-    nodes.forEach((n, i) => {
-      const d = Math.hypot((n.x + 0.5) * cw - mx, (n.y + 0.5) * lh - my);
-      const K = K0 + KMOUSE * Math.exp(-(d * d) / (2 * SIGMA * SIGMA)) + (nearFocus.has(i) ? KHUB : 0);
-      let s = 0;
-      for (const j of n.nb) s += Math.sin(nodes[j].theta - n.theta);
-      dth[i] = n.omega + (K / Math.max(1, n.nb.length)) * s;
+  // ── layout: deterministic per size ─────────────────────────────────
+  function layout(s) {
+    const r = rng(11);
+    const gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(TAU * r());
+    const old = nodes;
+    const n = Math.max(40, Math.min(170, Math.round((s.w * s.h) / 5200)));
+    const pad = 24;
+    nodes = hubsDef.map((_, i) => {
+      const a = -Math.PI / 2 + (i * TAU) / hubsDef.length + 0.4;
+      return { x: s.w / 2 + 0.36 * s.w * Math.cos(a), y: s.h / 2 + 0.34 * s.h * Math.sin(a), hub: true };
     });
-    nodes.forEach((n, i) => { n.theta = (n.theta + dth[i] * dt) % (2 * Math.PI); });
-  };
-
-  // ── rendering ───────────────────────────────────────────────────────
-  const NODE = "·∘oO@";
-  const lineChar = (dx, dy) => {
-    const a = Math.atan2(dy, dx * (cw / lh));
-    const t = ((a + Math.PI) / Math.PI) * 4; // octants
-    return "-\\|/-\\|/-"[Math.round(t) % 8];
-  };
-  const draw = () => {
-    const g = Array.from({ length: rows }, () => new Array(cols).fill(" "));
-    for (const [i, j] of E) {
+    const dmin = Math.sqrt((s.w * s.h) / n) * 0.62;
+    for (let tries = 0; nodes.length < n && tries < 8000; tries++) {
+      const x = pad + (s.w - 2 * pad) * r(), y = pad + (s.h - 2 * pad) * r();
+      if (nodes.every((m) => Math.hypot(m.x - x, m.y - y) > (m.hub ? dmin * 1.6 : dmin))) nodes.push({ x, y });
+    }
+    nodes.forEach((m, i) => {
+      m.x = Math.round(m.x) + 0.5;
+      m.y = Math.round(m.y) + 0.5;
+      m.theta = old[i]?.theta ?? TAU * r();
+      m.omega = 1.25 + 0.4 * gauss();
+      m.nb = [];
+      m.flash = 0;
+    });
+    // k nearest neighbours + a few long-range shortcuts (small world)
+    const seen = new Set();
+    edges = [];
+    const link = (i, j) => {
+      const key = i < j ? i * 4096 + j : j * 4096 + i;
+      if (i === j || seen.has(key)) return;
+      seen.add(key);
       const a = nodes[i], b = nodes[j];
-      const c = Math.cos(a.theta - b.theta); // phase coherence of the pair
-      if (c < 0.55) continue;
-      const ch = c > 0.93 ? lineChar(b.x - a.x, b.y - a.y) : c > 0.8 ? ":" : ".";
-      // Bresenham between the two nodes
-      let x0 = a.x, y0 = a.y;
-      const x1 = b.x, y1 = b.y, dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
-      const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-      let err = dx + dy;
-      for (;;) {
-        if (g[y0]?.[x0] === " ") g[y0][x0] = ch;
-        if (x0 === x1 && y0 === y1) break;
-        const e2 = 2 * err;
-        if (e2 >= dy) { err += dy; x0 += sx; }
-        if (e2 <= dx) { err += dx; y0 += sy; }
-      }
-    }
-    for (const n of nodes) {
-      const act = (1 + Math.cos(n.theta)) / 2;
-      if (g[n.y]) g[n.y][n.x] = NODE[Math.min(NODE.length - 1, Math.floor(act * NODE.length))];
-    }
-    pre.textContent = g.map((r) => r.join("")).join("\n");
-    for (const [a, n] of hubEls) a.classList.toggle("fire", Math.cos(n.theta) > 0.97);
-
-    // order parameter r e^{iψ} = mean of e^{iθ}
-    let re = 0, im = 0;
-    for (const n of nodes) { re += Math.cos(n.theta); im += Math.sin(n.theta); }
-    const r = Math.hypot(re, im) / nodes.length;
-    const bar = "#".repeat(Math.round(r * 10)).padEnd(10, ".");
-    if (status) status.textContent = `kuramoto  n=${nodes.length}  r=${r.toFixed(2)} [${bar}]`;
-  };
-
-  // ── loop ────────────────────────────────────────────────────────────
-  measure();
-  window.addEventListener("resize", () => { measure(); draw(); });
-  if (still) {
-    for (let s = 0; s < 300; s++) step(1 / 30);
-    draw();
-    return;
+      const corner = r() < 0.5 ? [b.x, a.y] : [a.x, b.y]; // right-angle route
+      const l1 = Math.hypot(corner[0] - a.x, corner[1] - a.y), l2 = Math.hypot(b.x - corner[0], b.y - corner[1]);
+      edges.push({ i, j, corner, l1, len: l1 + l2 });
+      a.nb.push(edges.length - 1);
+      b.nb.push(edges.length - 1);
+    };
+    nodes.forEach((m, i) => {
+      const k = m.hub ? 5 : 2;
+      nodes.map((q, j) => [Math.hypot(q.x - m.x, q.y - m.y), j]).sort((p, q) => p[0] - q[0])
+        .slice(1, k + 1).forEach(([, j]) => link(i, j));
+    });
+    for (let c = 0; c < 5; c++) link(Math.floor(r() * nodes.length), Math.floor(r() * nodes.length));
+    spikes = [];
+    hubEls.forEach((a, i) => {
+      a.style.left = `${nodes[i].x}px`;
+      a.style.top = `${nodes[i].y}px`;
+      a.classList.toggle("flip", nodes[i].x > s.w - 140); // label on the left near the right edge
+    });
   }
-  let visible = true, last = performance.now(), acc = 0;
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(host);
-  const frame = (now) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    if (visible && !document.hidden) {
-      acc += dt;
-      while (acc > 1 / 60) { step(1 / 60); acc -= 1 / 60; }
-      draw();
+
+  const other = (e, i) => (e.i === i ? e.j : e.i);
+  // point at distance d along edge e, travelling from node `from`
+  function along(e, from, d) {
+    const a = nodes[from], b = nodes[other(e, from)];
+    const fwd = from === e.i;
+    const first = fwd ? e.l1 : e.len - e.l1;
+    const [cx, cy] = e.corner;
+    if (d <= first) { const t = first ? d / first : 0; return [a.x + (cx - a.x) * t, a.y + (cy - a.y) * t]; }
+    const rest = e.len - first, t = rest ? (d - first) / rest : 1;
+    return [cx + (b.x - cx) * t, cy + (b.y - cy) * t];
+  }
+
+  // ── dynamics ──────────────────────────────────────────────────────
+  const dth = [];
+  function step(s, dt) {
+    const near = new Set();
+    if (focus >= 0) { near.add(focus); for (const ei of nodes[focus].nb) near.add(other(edges[ei], focus)); }
+    const { x: mx, y: my } = s.mouse;
+    nodes.forEach((m, i) => {
+      const d2 = (m.x - mx) ** 2 + (m.y - my) ** 2;
+      const K = K0 + KMOUSE * Math.exp(-d2 / (2 * SIGMA * SIGMA)) + (near.has(i) ? KHUB : 0);
+      let sum = 0;
+      for (const ei of m.nb) sum += Math.sin(nodes[other(edges[ei], i)].theta - m.theta);
+      dth[i] = m.omega + (K / Math.max(1, m.nb.length)) * sum;
+    });
+    nodes.forEach((m, i) => {
+      const prev = m.theta;
+      m.theta = (m.theta + dth[i] * dt) % TAU;
+      if (m.theta < prev && !s.reduced) fire(m, i); // wrapped past 2π: spike
+      m.flash = Math.max(0, m.flash - dt * 1.6);
+    });
+  }
+  function fire(m, i) {
+    m.flash = 1;
+    for (const ei of m.nb) {
+      const e = edges[ei];
+      if (spikes.length < 90 && Math.cos(m.theta - nodes[other(e, i)].theta) > 0.85) spikes.push({ e, from: i, d: 0 });
     }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-})();
+  }
+
+  // ── drawing ───────────────────────────────────────────────────────
+  function draw(s, dt) {
+    for (let k = 0, n = Math.max(1, Math.round(dt * 120)); k < n; k++) step(s, dt / n);
+    const { ctx, w, h, colors: c } = s;
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineWidth = 1;
+
+    // cursor crosshair: two hairlines, modern-instrument style
+    if (s.mouse.inside) {
+      ctx.strokeStyle = c.faint;
+      ctx.beginPath();
+      ctx.moveTo(0, Math.round(s.mouse.y) + 0.5); ctx.lineTo(w, Math.round(s.mouse.y) + 0.5);
+      ctx.moveTo(Math.round(s.mouse.x) + 0.5, 0); ctx.lineTo(Math.round(s.mouse.x) + 0.5, h);
+      ctx.stroke();
+    }
+
+    // edges: visible only when the two ends are in phase
+    const hot = new Set();
+    if (focus >= 0) for (const ei of nodes[focus].nb) hot.add(ei);
+    edges.forEach((e, ei) => {
+      const a = nodes[e.i], b = nodes[e.j];
+      const coh = Math.cos(a.theta - b.theta);
+      if (coh < 0.6 && !hot.has(ei)) return;
+      ctx.globalAlpha = hot.has(ei) ? 1 : ((coh - 0.6) / 0.4) ** 2 * 0.85;
+      ctx.strokeStyle = hot.has(ei) ? c.accent : c.fg;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y); ctx.lineTo(e.corner[0], e.corner[1]); ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+
+    // spikes travelling along synced edges
+    ctx.fillStyle = c.accent;
+    spikes = spikes.filter((p) => {
+      p.d += SPEED * dt;
+      if (p.d >= p.e.len) return false;
+      const [x, y] = along(p.e, p.from, p.d);
+      ctx.fillRect(Math.round(x) - 1.5, Math.round(y) - 1.5, 3, 3);
+      return true;
+    });
+
+    // nodes: squares whose ink follows the phase; firing draws a square ring
+    nodes.forEach((m) => {
+      const act = ((1 + Math.cos(m.theta)) / 2) ** 4;
+      const sz = m.hub ? 6 : 3;
+      ctx.globalAlpha = 0.25 + 0.75 * act;
+      ctx.fillStyle = m.hub ? c.accent : c.fg;
+      ctx.fillRect(m.x - sz / 2, m.y - sz / 2, sz, sz);
+      if (m.flash > 0) {
+        const rr = sz / 2 + 14 * (1 - m.flash);
+        ctx.globalAlpha = m.flash * 0.5;
+        ctx.strokeStyle = c.fg;
+        ctx.strokeRect(Math.round(m.x - rr) + 0.5, Math.round(m.y - rr) + 0.5, Math.round(2 * rr), Math.round(2 * rr));
+      }
+    });
+    ctx.globalAlpha = 1;
+    hubEls.forEach((a, i) => a.classList.toggle("fire", nodes[i].flash > 0.75));
+
+    // order parameter r = |mean e^{iθ}| and its sparkline, bottom right
+    let re = 0, im = 0;
+    for (const m of nodes) { re += Math.cos(m.theta); im += Math.sin(m.theta); }
+    const r = Math.hypot(re, im) / nodes.length;
+    hist[histI++ % hist.length] = r;
+    const W = Math.min(180, w / 4), H = 28, x0 = w - W - 14, y0 = h - H - 12;
+    ctx.strokeStyle = c.faint;
+    ctx.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(W), H);
+    ctx.strokeStyle = c.fg;
+    ctx.beginPath();
+    for (let k = 0; k < hist.length; k++) {
+      const v = hist[(histI + k) % hist.length];
+      const x = x0 + (k / (hist.length - 1)) * W, y = y0 + H - v * H;
+      if (k) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+    if (status && s.frame % 6 === 0) {
+      status.textContent = `kuramoto · n ${nodes.length} · edges ${edges.length} · sync r ${r.toFixed(2)}`;
+    }
+  }
+
+  sketch(canvas, {
+    target: host,
+    setup: layout,
+    resize: layout,
+    draw,
+    stillFrames: 400, // reduced motion: settle the dynamics, draw once
+    press(s) {
+      for (const m of nodes) { // kick: scramble phases near the click
+        const d = Math.hypot(m.x - s.mouse.x, m.y - s.mouse.y);
+        if (d < 160) m.theta = (m.theta + TAU * (1 - d / 160) * (Math.random() - 0.5) * 2 + TAU) % TAU;
+      }
+    },
+  });
+}

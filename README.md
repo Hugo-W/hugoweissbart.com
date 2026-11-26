@@ -18,7 +18,9 @@ uv venv .venv && uv pip install -p .venv -r requirements.txt   # once (markdown,
 | `build.py` | the whole build: read content, render pages, copy assets, sitemap |
 | `src/base.html` | the one page shell (`{{placeholders}}`) |
 | `src/style.css` | the one stylesheet (design rules at the top) |
-| `src/js/` | `site.js` theme + copy · `network.js` home Kuramoto nav · `ca.js` lab automaton · `portrait.js` ASCII portrait · `math.js` KaTeX |
+| `src/js/` | `site.js` theme + copy · `network.js` home Kuramoto nav · `idle.js` hidden flow field (idle 45 s, or type `flow`) · `lab.js` mounts sketches · `math.js` KaTeX |
+| `src/js/lib/canvas.js` | tiny Processing-style runtime: dpr, pointer, pause off-screen, reduced motion, theme colours, noise, rng |
+| `src/js/sketches/` | `flow` (Perlin flow field), `boids`, `dla`: each returns `{setup, draw, press, …}` hooks |
 | `content/` | Markdown + YAML front matter, one folder per section (below) |
 | `static/` | copied verbatim: PDFs, CV, images, favicon, `_redirects` |
 | `notes/` | design notes and ideas |
@@ -27,17 +29,17 @@ uv venv .venv && uv pip install -p .venv -r requirements.txt   # once (markdown,
 
 - `content/about.md`: name, role, links, experience, education; body = bio
 - `content/publication/<slug>/index.md` + `cite.bib` (+ `featured.png`): `featured: true` puts it on the home page
-- `content/talk/<slug>.md`, `content/post/<slug>/index.md`
+- `content/talk/<slug>.md`, `content/misc/<slug>/index.md` (side projects, art)
 - `content/tutorials/<series>/index.md` + `<page>.md`: `order:` sets the order, `math: true` loads KaTeX, `toc: true` adds contents
-- `content/lab.md`: the lab page text / ideas queue
+- `content/lab.md`: text of the unlisted `/lab/` page (linked only by the `∴` in the footer)
 
-URLs match the old Hugo site (`/publication/<slug>/`, `/talk/…`, `/post/…`, `/tutorials/trfs/…`);
+URLs match the old Hugo site (`/publication/<slug>/`, `/talk/…`, `/tutorials/trfs/…`; `/post/…` → `/misc/…`);
 `static/_redirects` maps the rest (Cloudflare Pages format).
 
 ## Design rules
 
 Monospace only · 1px lines, right angles · one accent (signal orange) · no gradients, shadows, radii ·
-light/dark/auto · sketches are text (ASCII) or canvas, plain JS, paused off-screen, static under reduced-motion.
+light/dark/auto · wide screens get columns, prose keeps an ~88ch measure · sketches are canvas, plain JS, paused off-screen, static under reduced-motion.
 
 ## Next
 

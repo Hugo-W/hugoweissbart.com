@@ -19,17 +19,18 @@
 <header class="site-head">
   <a class="name" href="/">hugo weissbart</a>
   <span class="sub">neurobiology of language · oscillations · models</span>
+  <nav class="main" aria-label="main">{{nav}}</nav>
   <button class="theme" type="button" aria-label="colour theme">[auto]</button>
 </header>
-<nav class="main" aria-label="main">{{nav}}</nav>
 <main id="main">
 {{content}}
 </main>
 <footer class="site-foot">
   <span>© {{year}} hugo weissbart · <a href="/about/">contact</a></span>
-  <span>hand-built · <a href="https://github.com/Hugo-W/hugoweissbart.com">source</a> · {{built}}</span>
+  <span>hand-built · <a href="https://github.com/Hugo-W/hugoweissbart.com">source</a> · {{built}}<a class="glyph" href="/lab/" title="lab" aria-label="lab">∴</a></span>
 </footer>
 <script src="/js/site.js?v={{v}}" defer></script>
+<script type="module" src="/js/idle.js?v={{v}}"></script>
 {{scripts}}
 </body>
 </html>

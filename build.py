@@ -26,7 +26,7 @@ CONTENT, SRC, STATIC, OUT = ROOT / "content", ROOT / "src", ROOT / "static", ROO
 SITE = "https://hugoweissbart.com"
 ME = "Hugo Weissbart"
 NAV = [("publications", "/publication/"), ("talks", "/talk/"), ("tutorials", "/tutorials/"),
-       ("notes", "/post/"), ("lab", "/lab/"), ("about", "/about/")]
+       ("misc", "/misc/"), ("about", "/about/")]  # /lab/ is deliberately unlisted
 KATEX = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist"
 KATEX_HEAD = f'<link rel="stylesheet" href="{KATEX}/katex.min.css">'
 KATEX_JS = (f'<script defer src="{KATEX}/katex.min.js"></script>'
@@ -91,7 +91,7 @@ BASE = (SRC / "base.html").read_text(encoding="utf-8")
 
 def asset_version():
     h = hashlib.sha256()  # cache-busting only
-    for p in sorted([SRC / "style.css", *SRC.glob("js/*.js")]):
+    for p in sorted([SRC / "style.css", *SRC.glob("js/**/*.js")]):
         h.update(p.read_bytes())
     return h.hexdigest()[:8]
 
@@ -137,24 +137,47 @@ def authors(names):
     return ", ".join(f"<b>{esc(n)}</b>" if n == ME else esc(n) for n in names)
 
 
-def pub_links(p, page_links=False):
+def pub_links(p):
     L = p.get("links", {})
-    rows = [("pdf", L.get("pdf")), ("doi", f"https://doi.org/{p['doi']}" if p.get("doi") else None),
+    return [("pdf", L.get("pdf")), ("doi", f"https://doi.org/{p['doi']}" if p.get("doi") else None),
             ("code", L.get("code")), ("data", L.get("data"))]
-    if not page_links and p.get("dir") and (p["dir"] / "cite.bib").exists():
-        rows.append(("bib", p["url"] + "cite.bib"))
-    return rows
 
 
-def pub_entry(p, abstract=True):
+def drop_field(bib, name):
+    """Remove one `name = {...}` field from a BibTeX entry (brace-aware)."""
+    m = re.search(rf"^\s*{name}\s*=\s*\{{", bib, re.M | re.I)
+    if not m:
+        return bib
+    depth, i = 1, m.end()
+    while i < len(bib) and depth:
+        depth += {"{": 1, "}": -1}.get(bib[i], 0)
+        i += 1
+    end = bib.find("\n", i)
+    return bib[:m.start()] + bib[end if end >= 0 else len(bib):]
+
+
+def bibtex(p):
+    """Collapsed BibTeX (minus the abstract) with a copy button; the full file is served as cite.bib."""
+    f = p["dir"] / "cite.bib" if p.get("dir") else None
+    if not f or not f.exists():
+        return ""
+    bid = f"bib-{p['slug']}"
+    bib = drop_field(f.read_text(encoding="utf-8").strip(), "abstract")
+    return (f'<details class="bib"><summary>bibtex</summary><pre id="{bid}">{esc(bib)}'
+            f'</pre><button class="btn" type="button" data-copy="#{bid}">copy</button></details>')
+
+
+def pub_entry(p, toggles=True):
     star = ' <span class="star" title="selected">*</span>' if p.get("featured") else ""
-    ab = (f"<details><summary>abstract</summary><p>{esc(p['abstract'])}</p></details>"
-          if abstract and p.get("abstract") else "")
     venue = esc(p.get("venue", "")) + (" (preprint)" if p.get("type") == "preprint" else "")
+    tog = ""
+    if toggles:
+        ab = f"<details><summary>abstract</summary><p>{esc(p['abstract'])}</p></details>" if p.get("abstract") else ""
+        tog = f'<div class="toggles">{ab}{bibtex(p)}</div>'
     return (f'<li><span class="when">{p["date"][:4]}</span><div class="what">'
             f'<p class="title"><a href="{p["url"]}">{esc(p["title"])}</a>{star}</p>'
             f'<p class="meta">{authors(p.get("authors", []))}</p>'
-            f'<p class="meta">{venue}</p>{linkrow(pub_links(p))}{ab}</div></li>')
+            f'<p class="meta">{venue}</p>{linkrow(pub_links(p))}{tog}</div></li>')
 
 
 def entry(e, sub=""):
@@ -168,14 +191,34 @@ def kv(rows):
     return "<dl class=kv>" + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows if v) + "</dl>"
 
 
+def head(title, crumb=None, lede=""):
+    c = f'<p class="crumb"><a href="{crumb[1]}">{crumb[0]}</a> /</p>' if crumb else ""
+    return c + f"<h1>{title}</h1>" + (f'<p class="lede">{lede}</p>' if lede else "")
+
+
+def grid(cls, *cols):
+    return f'<div class="grid {cls}">' + "".join(cols) + "</div>"
+
+
+def stack(*parts, cls=""):
+    return f'<div class="stack {cls}">' + "".join(parts) + "</div>"
+
+
+def canvas_frame(tag, name, status="", hint="", cls="lab"):
+    return frame(tag, f'<div class="sketch {cls}" data-sketch="{name}"><canvas aria-hidden="true"></canvas></div>'
+                      f'<div class="status"><span>{status}</span><span>{hint}</span></div>', cls="bleed")
+
+
+MODULE = '<script type="module" src="/js/{}?v={}"></script>'
+
+
 # ── sections ───────────────────────────────────────────────────────────────
 def build_publications(pubs):
     lst = "".join(pub_entry(p) for p in pubs)
-    page("/publication/", "publications", f"<h1>publications</h1>"
-         f'<p class="dim">{len(pubs)} papers, newest first. <span class="star">*</span> = selected. '
-         f'Full list on <a href="https://scholar.google.com/citations?user=Q55ttB0AAAAJ">scholar</a>.</p>'
-         + frame("all", f'<ol class="entries">{lst}</ol>'),
-         "Publications by Hugo Weissbart.")
+    page("/publication/", "publications",
+         head("publications", lede=f'{len(pubs)} papers, newest first. <span class="star">*</span> = selected. '
+              'Full list on <a href="https://scholar.google.com/citations?user=Q55ttB0AAAAJ">scholar</a>.')
+         + frame("all", f'<ol class="entries cards">{lst}</ol>'), "Publications by Hugo Weissbart.")
     for p in pubs:
         copy_assets(p, p["url"])
         meta = kv([("authors", authors(p.get("authors", []))), ("venue", esc(p.get("venue", ""))),
@@ -183,51 +226,43 @@ def build_publications(pubs):
                                           if p.get("doi") else "")])
         fig = ('<figure><img src="featured.png" alt="Figure from the paper" loading="lazy"></figure>'
                if p.get("dir") and (p["dir"] / "featured.png").exists() else "")
-        bib = ""
-        if p.get("dir") and (p["dir"] / "cite.bib").exists():
-            src = (p["dir"] / "cite.bib").read_text(encoding="utf-8").strip()
-            bib = frame("cite", f'<pre id="bib">{esc(src)}</pre><div class="status"><span>'
-                                f'<a href="cite.bib" download>cite.bib</a></span>'
-                                f'<button class="btn" data-copy="#bib">copy</button></div>')
-        body = md(p["body"])[0] if p["body"].strip() else ""
-        page(p["url"], p["title"],
-             f'<p class="dim"><a href="/publication/">publications</a> /</p><h1>{esc(p["title"])}</h1>'
-             + frame("paper", meta + linkrow(pub_links(p, True)))
-             + (frame("abstract", f"<p>{esc(p['abstract'])}</p>") if p.get("abstract") else "")
-             + fig + body + bib, p.get("summary", ""))
+        body = f'<div class="prose">{md(p["body"])[0]}</div>' if p["body"].strip() else ""
+        left = stack(frame("paper", meta + linkrow(pub_links(p)) + bibtex(p)),
+                     frame("abstract", f"<p>{esc(p['abstract'])}</p>") if p.get("abstract") else "", body)
+        page(p["url"], p["title"], head(esc(p["title"]), ("publications", "/publication/"))
+             + grid("main-side", left, fig), p.get("summary", ""))
 
 
 def build_talks(talks):
     def sub(t):
         return esc(" · ".join(x for x in [t.get("kind"), t.get("event"), t.get("location")] if x))
 
-    page("/talk/", "talks", "<h1>talks &amp; posters</h1>"
-         + frame("all", '<ol class="entries">' + "".join(entry(t, sub(t)) for t in talks) + "</ol>"),
+    page("/talk/", "talks", head("talks &amp; posters")
+         + frame("all", '<ol class="entries cards">' + "".join(entry(t, sub(t)) for t in talks) + "</ol>"),
          "Talks and posters by Hugo Weissbart.")
     for t in talks:
         ev = esc(t.get("event", ""))
         if t.get("event_url"):
             ev = f'<a href="{esc(t["event_url"])}">{ev}</a>'
-        page(t["url"], t["title"],
-             f'<p class="dim"><a href="/talk/">talks</a> /</p><h1>{esc(t["title"])}</h1>'
-             + frame(t.get("kind", "talk"), kv([("event", ev), ("where", esc(t.get("location", ""))),
-                                                 ("date", t["date"])]) + linkrow(t.get("links", {}).items()))
-             + (frame("abstract", f"<p>{esc(t['abstract'])}</p>") if t.get("abstract") else "")
-             + md(t["body"])[0], t.get("summary", ""))
+        info = frame(t.get("kind", "talk"), kv([("event", ev), ("where", esc(t.get("location", ""))),
+                                                ("date", t["date"])]) + linkrow(t.get("links", {}).items()))
+        abstract = frame("abstract", f"<p>{esc(t['abstract'])}</p>") if t.get("abstract") else ""
+        body = f'<div class="prose">{md(t["body"])[0]}</div>' if t["body"].strip() else ""
+        page(t["url"], t["title"], head(esc(t["title"]), ("talks", "/talk/"))
+             + grid("two", info, abstract) + body, t.get("summary", ""))
 
 
-def build_posts(posts):
-    page("/post/", "notes", "<h1>notes</h1>"
-         + frame("all", '<ol class="entries">' + "".join(entry(p, esc(p.get("subtitle", ""))) for p in posts) + "</ol>"),
-         "Notes and side projects.")
+def build_misc(posts):
+    page("/misc/", "misc", head("misc", lede="Side projects, art, odds and ends.")
+         + frame("all", '<ol class="entries cards">' + "".join(entry(p, esc(p.get("subtitle", ""))) for p in posts)
+                 + "</ol>"), "Side projects, art, odds and ends.")
     for p in posts:
         copy_assets(p, p["url"])
         img = f'<figure><img src="{esc(p["image"])}" alt=""></figure>' if p.get("image") else ""
         math = p.get("math", False)
-        page(p["url"], p["title"],
-             f'<p class="dim"><a href="/post/">notes</a> / {p["date"]}</p><h1>{esc(p["title"])}</h1>'
-             + (f'<p class="dim">{esc(p["subtitle"])}</p>' if p.get("subtitle") else "")
-             + img + f'<div class="prose">{md(p["body"], math)[0]}</div>', p.get("summary", ""),
+        lede = esc(p.get("subtitle", "")) + f' · {p["date"]}'
+        page(p["url"], p["title"], head(esc(p["title"]), ("misc", "/misc/"), lede)
+             + grid("main-side", f'<div class="prose">{md(p["body"], math)[0]}</div>', img), p.get("summary", ""),
              head=KATEX_HEAD if math else "", scripts=KATEX_JS if math else "")
 
 
@@ -244,12 +279,9 @@ def build_tutorials():
             parts.append(meta)
         parts.sort(key=lambda m: (not m["root"], m.get("order", 99)))  # index.md always first
         series.append(parts)
-    lst = ""
-    for parts in series:
-        root = parts[0]
-        sub = " · ".join(f'<a href="{q["url"]}">{esc(q["title"])}</a>' for q in parts[1:])
-        lst += entry(root, sub)
-    page("/tutorials/", "tutorials", "<h1>tutorials</h1>" + frame("all", f'<ol class="entries">{lst}</ol>'),
+    lst = "".join(entry(parts[0], " · ".join(f'<a href="{q["url"]}">{esc(q["title"])}</a>' for q in parts[1:]))
+                  for parts in series)
+    page("/tutorials/", "tutorials", head("tutorials") + frame("all", f'<ol class="entries cards">{lst}</ol>'),
          "Tutorials on temporal response functions and M/EEG analysis.")
     out = []
     for parts in series:
@@ -260,10 +292,9 @@ def build_tutorials():
                 f'<a href="{q["url"]}">{esc(q["title"])}</a></li>' for j, q in enumerate(parts)) + "</ol>"
             tocf = frame("contents", f'<div class="toc">{toc}</div>') if t.get("toc") and "<li>" in toc else ""
             math = t.get("math", False)
-            page(t["url"], t["title"],
-                 f'<p class="dim"><a href="/tutorials/">tutorials</a> /</p><h1>{esc(t["title"])}</h1>'
-                 + frame("series", side, cls="plain") + tocf
-                 + f'<div class="prose">{body}</div>', t.get("summary", ""),
+            aside = stack(frame("series", side, cls="plain"), tocf, cls="sticky")
+            page(t["url"], t["title"], head(esc(t["title"]), ("tutorials", "/tutorials/"))
+                 + grid("side", aside, f'<div class="prose">{body}</div>'), t.get("summary", ""),
                  head=KATEX_HEAD if math else "", scripts=KATEX_JS if math else "")
             out.append(t)
     return out
@@ -271,69 +302,66 @@ def build_tutorials():
 
 def build_about(about):
     L = about["links"]
-    links = [("email", L.get("email")), ("cv", L.get("cv")), ("orcid", L.get("orcid")),
-             ("scholar", L.get("scholar")), ("github", L.get("github")),
-             ("researchgate", L.get("researchgate")), ("linkedin", L.get("linkedin"))]
+    links = [("cv", L.get("cv")), ("orcid", L.get("orcid")), ("scholar", L.get("scholar")),
+             ("github", L.get("github")), ("researchgate", L.get("researchgate")), ("linkedin", L.get("linkedin"))]
     aff = about["affiliation"]
+
     def year(v):  # YAML may give str, int or datetime.date
         return str(v or "")[:4]
 
     exp = "".join(f'<li><span class="when">{year(e.get("start"))}–{year(e.get("end")) or "now"}</span><div class="what">'
                   f'<p class="title">{esc(e["title"])}</p><p class="meta">{esc(e["org"])}, {esc(e.get("where", ""))}'
                   f'</p><p class="meta">{esc(e.get("what", ""))}</p></div></li>' for e in about["experience"])
-    edu = "".join(f'<li><span class="when">{year(e.get("year"))}</span><div class="what"><p class="title">{esc(e["what"])}'
-                  f'</p><p class="meta">{esc(e["where"])}</p></div></li>' for e in about["education"])
+    edu = "".join(f'<li><span class="when">{year(e.get("year"))}</span><div class="what"><p class="title">'
+                  f'{esc(e["what"])}</p><p class="meta">{esc(e["where"])}</p></div></li>' for e in about["education"])
     email = L.get("email", "").removeprefix("mailto:")
-    portrait = ('<div class="portrait"><div class="sketch" data-portrait="/img/avatar.png" role="button" '
-                'tabindex="0" aria-label="toggle photo / ascii" title="click: photo / ascii"><img src="/img/avatar.png" alt="Portrait of Hugo Weissbart"></div><div>'
-                + kv([("role", esc(about["role"])), ("at", f'<a href="{aff["url"]}">{esc(aff["name"])}</a>'),
-                      ("email", f'<a href="mailto:{email}">{esc(email)}</a>')])
-                + linkrow(links[1:]) + "</div></div>")
-    page("/about/", "about", "<h1>about</h1>" + frame("who", portrait)
-         + frame("bio", md(about["body"])[0]) + frame("experience", f'<ol class="entries">{exp}</ol>')
-         + frame("education", f'<ol class="entries">{edu}</ol>'), about["tagline"],
-         scripts='<script src="/js/portrait.js" defer></script>')
+    who = frame("who", grid("two", '<img class="logo" src="/img/avatar.png" alt="Logo: a brain wearing headphones">',
+                            kv([("role", esc(about["role"])), ("at", f'<a href="{aff["url"]}">{esc(aff["name"])}</a>'),
+                                ("email", f'<a href="mailto:{email}">{esc(email)}</a>')]) + linkrow(links)))
+    page("/about/", "about", head("about")
+         + grid("two", who, frame("bio", md(about["body"])[0]))
+         + grid("two", frame("experience", f'<ol class="entries">{exp}</ol>'),
+                frame("education", f'<ol class="entries">{edu}</ol>')), about["tagline"])
 
 
 def build_lab():
     meta, body = load(CONTENT / "lab.md")
-    ca = ('<div class="sketch" id="ca"><pre class="ascii" aria-label="elementary cellular automaton"></pre></div>'
-          '<div class="status"><span id="ca-status"></span><span>'
-          '<button class="btn" data-ca="prev">rule -</button> <button class="btn" data-ca="next">rule +</button> '
-          '<button class="btn" data-ca="rand">random</button> <button class="btn" data-ca="seed">seed</button>'
-          '</span></div>')
-    page("/lab/", "lab", f"<h1>{esc(meta.get('title', 'lab'))}</h1>"
-         + f'<p class="dim">{esc(meta.get("summary", ""))}</p>'
-         + frame("elementary automaton", ca) + frame("sketchbook", f'<div class="prose">{md(body)[0]}</div>'),
-         meta.get("summary", ""), scripts='<script src="/js/ca.js" defer></script>')
+    sketches = grid("three",
+                    canvas_frame("flow field", "flow", "perlin flow · trails", "move: vortex · click: clear"),
+                    canvas_frame("flock", "boids", "boids · reynolds 1987", "move: predator · click: scatter"),
+                    canvas_frame("aggregate", "dla", "diffusion-limited aggregation", "click: new seed"))
+    page("/lab/", "lab", head(esc(meta.get("title", "lab")), lede=esc(meta.get("summary", "")))
+         + sketches + frame("sketchbook", f'<div class="prose">{md(body)[0]}</div>'),
+         meta.get("summary", ""), scripts=MODULE.format("lab.js", VERSION))
 
 
 def build_home(about, pubs, talks, posts, tuts):
     hubs = json.dumps([{"label": n, "href": u} for n, u in NAV])
-    net = (f"<div class=\"sketch\" id=\"net\" data-hubs='{hubs}'><pre class=\"ascii\" aria-hidden=\"true\"></pre></div>"
-           '<div class="status"><span id="net-status">coupled oscillators</span>'
-           '<span>move to couple · click a node</span></div>')
+    net = frame("network", f"<div class=\"sketch net\" id=\"net\" data-hubs='{hubs}'><canvas aria-hidden=\"true\"></canvas></div>"
+                '<div class="status"><span id="net-status">kuramoto</span>'
+                '<span>move to couple · hover a section · click to scatter</span></div>', cls="bleed")
     L = about["links"]
-    hello = (f"<p>{esc(about['tagline'])}</p>" + md(about["body"])[0]
-             + linkrow([("email", L.get("email")), ("cv", L.get("cv")), ("scholar", L.get("scholar")),
-                        ("orcid", L.get("orcid")), ("github", L.get("github"))]))
-    sel = '<ol class="entries">' + "".join(pub_entry(p, abstract=False) for p in pubs if p.get("featured")) + "</ol>"
+    hello = frame("hello", f"<p>{esc(about['tagline'])}</p>" + md(about["body"])[0]
+                  + linkrow([("email", L.get("email")), ("cv", L.get("cv")), ("scholar", L.get("scholar")),
+                             ("orcid", L.get("orcid")), ("github", L.get("github"))]), cls="hello")
+    sel = frame("selected papers", '<ol class="entries">' + "".join(pub_entry(p, toggles=False) for p in pubs
+                                                               if p.get("featured")) + "</ol>",
+                '<a href="/publication/">all →</a>', cls="papers")
     log = [(p["date"], "paper", p) for p in pubs] + [(t["date"], t.get("kind", "talk"), t) for t in talks] \
-        + [(p["date"], "note", p) for p in posts] + [(t["date"], "tutorial", t) for t in tuts if t.get("date")]
+        + [(p["date"], "misc", p) for p in posts] + [(t["date"], "tutorial", t) for t in tuts if t.get("date")]
     log.sort(key=lambda x: x[0], reverse=True)
-    logl = '<ol class="entries compact">' + "".join(
+    logf = frame("log", '<ol class="entries compact">' + "".join(
         f'<li><span class="when">{d[:7]}</span><span class="kind">{k}</span><a href="{e["url"]}">{esc(e["title"])}</a></li>'
-        for d, k, e in log[:10]) + "</ol>"
-    page("/", ME, frame("network", net) + frame("hello", hello)
-         + frame("selected papers", sel, '<a href="/publication/">all →</a>')
-         + frame("log", logl), about["tagline"], scripts='<script src="/js/network.js" defer></script>')
+        for d, k, e in log[:12]) + "</ol>", cls="log")
+    page("/", ME, net + grid("home", hello, sel, logf), about["tagline"],
+         scripts=MODULE.format("network.js", VERSION))
 
 
 def build_extras():
-    page("/404.html", "not found", "<h1>404</h1>" + frame("lost", "<pre class=ascii>"
-         "   .  .   .        .\n .   .  :  signal lost  .\n   .     .   .    .  \n</pre>"
-         '<p>Nothing here. The site was rebuilt in 2026; try <a href="/">home</a> '
-         'or <a href="/publication/">publications</a>.</p>'))
+    page("/404.html", "not found", head("404", lede="Nothing here: the site was rebuilt in 2026. "
+                                        'Try <a href="/">home</a> or <a href="/publication/">publications</a>.')
+         + canvas_frame("lost", "dla-center", "while you are here: an aggregate", "click: new seed"),
+         scripts=MODULE.format("lab.js", VERSION))
     urls = "".join(f"<url><loc>{SITE}{u}</loc></url>" for u in sorted(pages))
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns='
                                      f'"http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
@@ -346,20 +374,20 @@ def build():
     t0 = time.time()
     pages.clear()
     VERSION = asset_version()
-    if OUT.exists():
-        try:
+    try:
+        if OUT.exists():
             shutil.rmtree(OUT)
-        except OSError as e:  # e.g. a file held open; never build on top of stale output
-            sys.exit(f"cannot clean {OUT}: {e}")
+    except OSError as e:  # e.g. a file held open: never build on top of stale output
+        sys.exit(f"cannot clean {OUT}: {e}")
     shutil.copytree(STATIC, OUT)
     shutil.copy2(SRC / "style.css", OUT / "style.css")
     shutil.copytree(SRC / "js", OUT / "js")
     about_meta, about_body = load(CONTENT / "about.md")
     about = {**about_meta, "body": about_body}
-    pubs, talks, posts = items("publication"), items("talk"), items("post")
+    pubs, talks, posts = items("publication"), items("talk"), items("misc")
     build_publications(pubs)
     build_talks(talks)
-    build_posts(posts)
+    build_misc(posts)
     tuts = build_tutorials()
     build_about(about)
     build_lab()
@@ -398,4 +426,7 @@ def serve(port=8000):
 if __name__ == "__main__":
     build()
     if sys.argv[1:2] == ["serve"]:
-        serve(int(sys.argv[2]) if len(sys.argv) > 2 else 8000)
+        port = sys.argv[2] if len(sys.argv) > 2 else "8000"
+        if not port.isdigit():
+            sys.exit(f"port must be a number, got {port!r}")
+        serve(int(port))
