@@ -192,7 +192,9 @@ def kv(rows):
 
 
 def head(title, crumb=None, lede=""):
-    c = f'<p class="crumb"><a href="{crumb[1]}">{crumb[0]}</a> /</p>' if crumb else ""
+    """Path-style breadcrumb, always rooted at home: ~ / section /"""
+    c = '<p class="crumb"><a href="/" title="home">~</a> /' + (
+        f' <a href="{crumb[1]}">{crumb[0]}</a> /' if crumb else "") + "</p>"
     return c + f"<h1>{title}</h1>" + (f'<p class="lede">{lede}</p>' if lede else "")
 
 
@@ -224,7 +226,8 @@ def build_publications(pubs):
         meta = kv([("authors", authors(p.get("authors", []))), ("venue", esc(p.get("venue", ""))),
                    ("date", p["date"]), ("doi", f'<a href="https://doi.org/{esc(p["doi"])}">{esc(p["doi"])}</a>'
                                           if p.get("doi") else "")])
-        fig = ('<figure><img src="featured.png" alt="Figure from the paper" loading="lazy"></figure>'
+        cap = f'<figcaption>{esc(p["figure_credit"])}</figcaption>' if p.get("figure_credit") else ""
+        fig = (f'<figure><img src="featured.png" alt="Figure from the paper" loading="lazy">{cap}</figure>'
                if p.get("dir") and (p["dir"] / "featured.png").exists() else "")
         body = f'<div class="prose">{md(p["body"])[0]}</div>' if p["body"].strip() else ""
         left = stack(frame("paper", meta + linkrow(pub_links(p)) + bibtex(p)),
@@ -233,23 +236,54 @@ def build_publications(pubs):
              + grid("main-side", left, fig), p.get("summary", ""))
 
 
-def build_talks(talks):
-    def sub(t):
-        return esc(" · ".join(x for x in [t.get("kind"), t.get("event"), t.get("location")] if x))
+def poster_files(t):
+    """(pdf_url, png_url) for a talk directory holding poster.pdf / poster.png."""
+    d = t.get("dir")
+    pdf = f'{t["url"]}poster.pdf' if d and (d / "poster.pdf").exists() else None
+    png = f'{t["url"]}poster.png' if d and (d / "poster.png").exists() else None
+    return pdf, png
 
-    page("/talk/", "talks", head("talks &amp; posters")
-         + frame("all", '<ol class="entries cards">' + "".join(entry(t, sub(t)) for t in talks) + "</ol>"),
+
+def build_talks(talks):
+    group = lambda t: "poster" if t.get("kind") == "poster" else "talk"  # noqa: E731
+    n_talk = sum(group(t) == "talk" for t in talks)
+
+    def card(t):
+        pdf, png = poster_files(t)
+        where = esc(" · ".join(x for x in [t.get("event"), t.get("location")] if x))
+        thumb = (f'<a class="thumb" href="{pdf or t["url"]}"><img src="{png}" alt="Poster thumbnail" loading="lazy"></a>'
+                 if png else "")
+        return (f'<li data-group="{group(t)}"{" class=has-thumb" if png else ""}><span class="when">{t["date"][:7]}</span>'
+                f'<div class="what"><p class="title"><a href="{t["url"]}">{esc(t["title"])}</a></p>'
+                f'<p class="meta"><span class="badge {group(t)}">{esc(t.get("kind", "talk"))}</span> {where}</p>'
+                + (f'<p class="meta">{esc(t["summary"])}</p>' if t.get("summary") else "")
+                + (f'<div class="links"><a href="{pdf}">poster pdf</a></div>' if pdf else "") + f"</div>{thumb}</li>")
+
+    radios = "".join(f'<input type="radio" name="show" id="show-{v}" value="{v}"{" checked" if v == "all" else ""}>'
+                     f'<label for="show-{v}">{lab}</label>'
+                     for v, lab in [("all", f"all {len(talks)}"), ("talk", f"talks {n_talk}"),
+                                    ("poster", f"posters {len(talks) - n_talk}")])
+    page("/talk/", "talks", head("talks &amp; posters",
+                                 lede="Invited talks and seminars, and talks and posters at conferences.")
+         + frame("all", f'<div class="filter" role="radiogroup" aria-label="show">{radios}</div>'
+                        f'<ol class="entries cards talklist">{"".join(card(t) for t in talks)}</ol>', cls="talks"),
          "Talks and posters by Hugo Weissbart.")
     for t in talks:
+        copy_assets(t, t["url"])
+        pdf, png = poster_files(t)
         ev = esc(t.get("event", ""))
         if t.get("event_url"):
             ev = f'<a href="{esc(t["event_url"])}">{ev}</a>'
+        links = list(t.get("links", {}).items()) + ([("poster pdf", pdf)] if pdf else [])
         info = frame(t.get("kind", "talk"), kv([("event", ev), ("where", esc(t.get("location", ""))),
-                                                ("date", t["date"])]) + linkrow(t.get("links", {}).items()))
+                                                ("date", t["date"])]) + linkrow(links))
         abstract = frame("abstract", f"<p>{esc(t['abstract'])}</p>") if t.get("abstract") else ""
         body = f'<div class="prose">{md(t["body"])[0]}</div>' if t["body"].strip() else ""
+        fig = (f'<figure class="poster"><a href="{pdf or png}"><img src="{png}" alt="Poster" loading="lazy"></a>'
+               '<figcaption>click for the full poster (pdf)</figcaption></figure>' if png else "")
         page(t["url"], t["title"], head(esc(t["title"]), ("talks", "/talk/"))
-             + grid("two", info, abstract) + body, t.get("summary", ""))
+             + (grid("main-side", stack(info, abstract, body), fig) if fig else grid("two", info, abstract) + body),
+             t.get("summary", ""))
 
 
 def build_misc(posts):
@@ -278,6 +312,7 @@ def build_tutorials():
                         root=f.stem == "index")
             parts.append(meta)
         parts.sort(key=lambda m: (not m["root"], m.get("order", 99)))  # index.md always first
+        copy_assets({"dir": d}, f"/tutorials/{d.name}/")  # figures next to the pages
         series.append(parts)
     lst = "".join(entry(parts[0], " · ".join(f'<a href="{q["url"]}">{esc(q["title"])}</a>' for q in parts[1:]))
                   for parts in series)
@@ -315,7 +350,15 @@ def build_about(about):
                   f'<p class="title">{esc(e["title"])}</p><p class="meta">{esc(e["org"])}, {esc(e.get("where", ""))}'
                   f'</p><p class="meta">{esc(e.get("what", ""))}</p></div></li>' for e in about["experience"])
     edu = "".join(f'<li><span class="when">{year(e.get("year"))}</span><div class="what"><p class="title">'
-                  f'{esc(e["what"])}</p><p class="meta">{esc(e["where"])}</p></div></li>' for e in about["education"])
+                  f'{esc(e["what"])}</p><p class="meta">{esc(e["where"])}</p>'
+                  + (f'<p class="meta">{esc(e["note"])}</p>' if e.get("note") else "") + "</div></li>"
+                  for e in about["education"])
+
+    def simple(rows):  # when / what (optionally linked) / where
+        return '<ol class="entries">' + "".join(
+            f'<li><span class="when">{esc(str(e["when"]))}</span><div class="what"><p class="title">'
+            + (f'<a href="{esc(e["url"])}">{esc(e["what"])}</a>' if e.get("url") else esc(e["what"]))
+            + f'</p><p class="meta">{esc(e.get("where", ""))}</p></div></li>' for e in rows) + "</ol>"
     email = L.get("email", "").removeprefix("mailto:")
     who = frame("who", grid("two", '<img class="logo" src="/img/avatar.png" alt="Logo: a brain wearing headphones">',
                             kv([("role", esc(about["role"])), ("at", f'<a href="{aff["url"]}">{esc(aff["name"])}</a>'),
@@ -323,7 +366,9 @@ def build_about(about):
     page("/about/", "about", head("about")
          + grid("two", who, frame("bio", md(about["body"])[0]))
          + grid("two", frame("experience", f'<ol class="entries">{exp}</ol>'),
-                frame("education", f'<ol class="entries">{edu}</ol>')), about["tagline"])
+                frame("education", f'<ol class="entries">{edu}</ol>'))
+         + grid("two", frame("teaching", simple(about.get("teaching", []))),
+                frame("supervision", simple(about.get("supervision", [])))), about["tagline"])
 
 
 def build_lab():
@@ -341,7 +386,7 @@ def build_home(about, pubs, talks, posts, tuts):
     hubs = json.dumps([{"label": n, "href": u} for n, u in NAV])
     net = frame("network", f"<div class=\"sketch net\" id=\"net\" data-hubs='{hubs}'><canvas aria-hidden=\"true\"></canvas></div>"
                 '<div class="status"><span id="net-status">kuramoto</span>'
-                '<span>move to couple · hover a section · click to scatter</span></div>', cls="bleed")
+                '<span>cursor: stronger coupling, nearby nodes sync · hover a section: it spreads · click: rewire nearby · <button class="btn" type="button" id="net-rewire">rewire all</button></span></div>', cls="bleed")
     L = about["links"]
     hello = frame("hello", f"<p>{esc(about['tagline'])}</p>" + md(about["body"])[0]
                   + linkrow([("email", L.get("email")), ("cv", L.get("cv")), ("scholar", L.get("scholar")),

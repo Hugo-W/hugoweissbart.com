@@ -2,7 +2,9 @@
 title: Modulation of Speech-in-Noise Comprehension Through Transcranial Current Stimulation With the Phase-Shifted Speech Envelope
 authors:
 - Shabnam Kadir
+- Chrysoula Kaza
 - Hugo Weissbart
+- Tobias Reichenbach
 date: '2019-11-24'
 venue: IEEE Transactions on Neural Systems and Rehabilitation Engineering
 type: article

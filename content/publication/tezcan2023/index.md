@@ -9,6 +9,7 @@ venue: eLife
 type: article
 doi: 10.7554/eLife.82386
 featured: true
+figure_credit: "Figure 2 from Tezcan, Weissbart & Martin (2023), eLife, CC BY 4.0"
 links:
   pdf: /pdfs/Tezcan2023.pdf
 summary: 'This study addresses a fundamental aspect of human speech processing: namely, how acoustic and linguistic features interact during comprehension.'

@@ -166,6 +166,22 @@ main { counter-reset: frame; }
 .entries .meta { color: var(--dim); font-size: .92rem; }
 .entries .meta b { color: var(--fg); font-weight: 400; text-decoration: underline 1px var(--accent); text-underline-offset: 3px; }
 .entries .kind { color: var(--accent); }
+/* talks: kind badge, poster thumbnail, all/talks/posters filter (CSS only, via :has) */
+.badge { font-size: .85em; padding: 0 .6ch; border: 1px solid currentColor; white-space: nowrap; }
+.badge.talk { color: var(--accent); }
+.badge.poster { color: var(--dim); }
+.entries > li.has-thumb { grid-template-columns: 8ch minmax(0, 1fr) 12ch; }
+.entries .thumb img { display: block; width: 100%; border: 1px solid var(--faint); filter: grayscale(1); transition: filter .25s; }
+.entries .thumb:hover img { filter: none; }
+.filter { display: flex; gap: 1ch; margin-bottom: 1em; }
+.filter input { position: absolute; opacity: 0; pointer-events: none; }
+.filter label { cursor: pointer; color: var(--dim); }
+.filter label::before { content: "["; } .filter label::after { content: "]"; }
+.filter input:checked + label { color: var(--bg); background: var(--accent); }
+.filter input:focus-visible + label { outline: 1px solid var(--accent); outline-offset: 2px; }
+.talks:has(#show-talk:checked) li[data-group="poster"],
+.talks:has(#show-poster:checked) li[data-group="talk"] { display: none; }
+figure.poster img { width: 100%; }
 .star { color: var(--accent); }
 .entries.compact > li { padding: .25em 0; border: 0; grid-template-columns: 8ch 9ch minmax(0, 1fr); }
 .entries.compact a { text-decoration: none; }
@@ -212,9 +228,8 @@ iframe { border: 1px solid var(--faint); width: 100%; background: var(--bg2); }
 .sketch .hub.flip { transform: translate(calc(-100% - 10px), -50%); }
 .sketch .hub::before { content: "["; color: var(--dim); }
 .sketch .hub::after { content: "]"; color: var(--dim); }
-.sketch .hub:hover, .sketch .hub:focus-visible, .sketch .hub.fire { background: var(--accent); color: var(--bg); }
-.sketch .hub:hover::before, .sketch .hub:hover::after,
-.sketch .hub.fire::before, .sketch .hub.fire::after { color: inherit; }
+.sketch .hub:hover, .sketch .hub:focus-visible { background: var(--accent); color: var(--bg); }
+.sketch .hub:hover::before, .sketch .hub:hover::after { color: inherit; }
 .status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; color: var(--dim); font-size: .85rem; padding: .5em 2ch; border-top: 1px solid var(--faint); }
 .btn { font: inherit; font-size: .9rem; color: var(--dim); background: none; border: 0; padding: 0; cursor: pointer; }
 .btn::before { content: "["; } .btn::after { content: "]"; }

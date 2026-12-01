@@ -1,13 +1,13 @@
 ---
 title: What oscillations can do for syntax depends on your theory of structure building
 authors:
-- Cas Coopmans
+- Cas W. Coopmans
 - Anna Mai
 - Sophie Slaats
 - Hugo Weissbart
 - Andrea E. Martin
 date: '2023-09-11'
-venue: Nature Review Neuroscience
+venue: Nature Reviews Neuroscience
 type: article
 doi: 10.1038/s41583-023-00734-5
 featured: true

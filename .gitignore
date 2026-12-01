@@ -4,3 +4,7 @@ __pycache__/
 .idea/
 *~
 .wrangler/
+cv/*.aux
+cv/*.log
+cv/*.out
+cv/cv.pdf

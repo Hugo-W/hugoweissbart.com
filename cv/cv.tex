@@ -1,0 +1,113 @@
+% CV of Hugo Weissbart. Build: make -C cv  (writes static/uploads/resume.pdf)
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=18mm,top=16mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{etoolbox}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+\definecolor{accent}{HTML}{E0531F}
+\definecolor{dim}{gray}{0.40}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\titleformat{\section}{\ttfamily\large}{}{0pt}{\color{accent}\#\#~}[{\color{dim!40}\titlerule}]
+\titlespacing*{\section}{0pt}{11pt}{5pt}
+
+% \entry{when}{title}{where}{details}; details may be empty. Hanging paragraphs, no tables.
+\newlength{\whenw}\setlength{\whenw}{24mm}
+\newcommand{\entry}[4]{%
+  \par{\raggedright\noindent\hangindent=\whenw\hangafter=1
+  \makebox[\whenw][l]{\ttfamily\small\color{dim}#1}\textbf{#2}\par
+  {\leftskip=\whenw\noindent\small{\color{dim}#3}\ifblank{#4}{}{\par\noindent#4}\par}}%
+  \vspace{4pt}}
+% \pub{year}{reference}
+\newcommand{\pub}[2]{%
+  \par\noindent\hangindent=12mm\hangafter=1{\raggedright
+  \makebox[12mm][l]{\ttfamily\small\color{dim}#1}{\small #2}\par}\vspace{3pt}}
+\newcommand{\me}{\textbf{Weissbart,~H.}}
+\newcommand{\doi}[1]{{\footnotesize\href{https://doi.org/#1}{\nolinkurl{doi:#1}}}}
+
+\begin{document}
+
+{\LARGE\textbf{Hugo Weissbart}}\par\vspace{2pt}
+{\ttfamily\small\color{dim}neurobiology of language · oscillations · models}\par\vspace{6pt}
+{\small
+Postdoctoral researcher \& Marie Skłodowska-Curie fellow, BCBL (Basque Center on Cognition, Brain and Language), San Sebastián, Spain\\[2pt]
+\href{mailto:h.weissbart@bcbl.eu}{h.weissbart@bcbl.eu} \;·\;
+\href{https://hugoweissbart.com}{hugoweissbart.com} \;·\;
+ORCID \href{https://orcid.org/0000-0003-2820-3865}{0000-0003-2820-3865} \;·\;
+\href{https://github.com/Hugo-W}{github.com/Hugo-W}}
+
+\vspace{6pt}
+{\small My research focuses on the predictive aspect of neural computation leading to the comprehension of speech: how the brain builds hierarchical linguistic representations in a predictive fashion, and how cortical oscillations maintain and coordinate those representations. I mostly rely on M/EEG with naturalistic stimuli and computational modelling.}
+
+\section{Positions}
+\entry{2025 -- now}{Postdoctoral researcher, MSCA fellow}{BCBL, San Sebastián, Spain}{Neurobiology of Language group. Marie Skłodowska-Curie Postdoctoral Fellowship, 2026--2028.}
+\entry{2025}{Postdoctoral researcher (0.4 FTE)}{Donders Institute, Nijmegen, NL}{Centre for Cognition. Noise-tagging for auditory attention decoding; PIs Prof.\ Michael Tangermann, Dr.\ Jordy Thielen.}
+\entry{2020 -- 2024}{Postdoctoral researcher}{Donders Institute, Nijmegen, NL}{Centre for Cognitive Neuroimaging. Language and Computation in Neural Systems group; PI Dr.\ Andrea E.\ Martin.}
+\entry{2020}{Research assistant}{Imperial College London, UK}{PI Dr.\ Tobias Reichenbach.}
+\entry{2019}{Visiting pre-doctoral researcher}{LSP, ENS, Paris, France}{Laboratoire des Systèmes Perceptifs; PI Dr.\ Yves Boubenec.}
+
+\section{Education}
+\entry{2015 -- 2020}{PhD in Neurotechnology}{Imperial College London, UK}{Thesis: \emph{Decoding speech comprehension from continuous EEG recordings}. Supervisors: Dr.\ Tobias Reichenbach, Dr.\ Robert Leech, Prof.\ Richard Wise.}
+\entry{2014 -- 2015}{MRes in Neurotechnology}{Imperial College London, UK}{Supervisor: Dr.\ Tobias Reichenbach.}
+\entry{2013 -- 2014}{MSc in Physics}{Imperial College London, UK}{Thesis: \emph{Effects of psilocybin on the human brain functional network}. Supervisor: Prof.\ Tim Evans.}
+\entry{2010 -- 2014}{Diplôme d'ingénieur (MSc/MEng)}{ISAE-SUPAERO, Toulouse, France}{Aerospace engineering and applied mathematics.}
+
+\section{Fellowships}
+\entry{2026 -- 2028}{Marie Skłodowska-Curie Postdoctoral Fellowship}{European Commission}{Host: BCBL, San Sebastián.}
+
+\section{Publications}
+\pub{2024}{\me, \& Martin, A.\,E. The structure and statistics of language jointly shape cross-frequency neural dynamics during spoken language comprehension. \emph{Nature Communications}. \doi{10.1038/s41467-024-53128-1}}
+\pub{2024}{Zioga, I., Zhou, Y.\,J., \me, Martin, A.\,E., \& Haegens, S. Alpha and beta oscillations differentially support word production in a rule-switching task. \emph{eNeuro}. \doi{10.1523/ENEURO.0312-23.2024}}
+\pub{2023}{Coopmans, C.\,W., Mai, A., Slaats, S., \me, \& Martin, A.\,E. What oscillations can do for syntax depends on your theory of structure building. \emph{Nature Reviews Neuroscience}. \doi{10.1038/s41583-023-00734-5}}
+\pub{2023}{Slaats, S., \me, Schoffelen, J.-M., Meyer, A.\,S., \& Martin, A.\,E. Delta-band neural responses to individual words are modulated by sentence processing. \emph{Journal of Neuroscience}, 43(26). \doi{10.1523/JNEUROSCI.0964-22.2023}}
+\pub{2023}{Tezcan, F., \me, \& Martin, A.\,E. A tradeoff between acoustic and linguistic feature encoding in spoken language comprehension. \emph{eLife}. \doi{10.7554/eLife.82386}}
+\pub{2023}{Zioga, I., \me, Lewis, A.\,G., Haegens, S., \& Martin, A.\,E. Naturalistic spoken language comprehension is supported by alpha and beta oscillations. \emph{Journal of Neuroscience}, 43(20). \doi{10.1523/JNEUROSCI.1500-22.2023}}
+\pub{2022}{Kegler, M., \me, \& Reichenbach, T. The neural response at the fundamental frequency of speech is modulated by word-level acoustic and linguistic information. \emph{Frontiers in Neuroscience}, 16. \doi{10.3389/fnins.2022.915744}}
+\pub{2022}{Wairagkar, M., Lima, M.\,R., Bazo, D., Craig, R., \me, et al. Emotive response to a hybrid-face robot and translation to consumer social robots. \emph{IEEE Internet of Things Journal}. \doi{10.1109/JIOT.2021.3097592}}
+\pub{2020}{\me, Kandylaki, K.\,D., \& Reichenbach, T. Cortical tracking of surprisal during continuous speech comprehension. \emph{Journal of Cognitive Neuroscience}. \doi{10.1162/jocn_a_01467}}
+\pub{2019}{Kadir, S., Kaza, C., \me, \& Reichenbach, T. Modulation of speech-in-noise comprehension through transcranial current stimulation with the phase-shifted speech envelope. \emph{IEEE TNSRE}. \doi{10.1109/TNSRE.2019.2939671}}
+
+\section{Invited talks}
+\entry{2025-09}{Bridging complexity in neural dynamics: across hierarchies and cortical rhythms}{CNSP 2025, online}{}
+\entry{2025-05}{Multiple noise-tagging for auditory attention decoding}{Rapid Sensory Stimulation mini-symposium, Nijmegen}{}
+\entry{2024-12}{Prediction and integration of linguistic features via cross-frequency dynamics}{NeuroSpeech, INSERM, Paris}{}
+\entry{2024-01}{Linear forward models for the analysis of cortical response to naturalistic speech}{Workshop, Nijmegen}{Using computational models to bridge between neurobiology, psychology, and linguistic theory.}
+\entry{2020-01}{Cortical tracking of linguistic features in continuous EEG}{KU Leuven, Belgium}{Invited by Dr.\ Tom Francart.}
+
+\section{Conference presentations \normalsize\normalfont\color{dim}(first author)}
+\entry{2026}{A whole-brain model based on coupled oscillators for the listening brain?}{SNL 2026, Geneva}{Poster, with L.\ Amoruso \& M.\ Carreiras.}
+\entry{2025}{Noise-tagging for auditory attention decoding using amplitude and frequency modulation}{NiN--Donders meeting}{Poster, with A.-M.\ Brouwer \& J.\ Thielen.}
+\entry{2023}{Phase-amplitude coupling for integrating predictive and structural cues during language comprehension}{SNL 2023, Marseille}{Poster; also presented at BrhyCoCo 2023, Institut de l'Audition, Paris.}
+\entry{2022}{Feature-based phase-amplitude coupling during naturalistic speech processing}{IMPRS conference, Nijmegen}{}
+\entry{2019}{Cortical tracking of linguistic surprisal and precision during continuous speech comprehension}{Predictive Brain, San Sebastián}{}
+\entry{2017}{Electrophysiological correlates of word sequence features in natural spoken language}{SNL 2017, Baltimore}{Poster.}
+
+\section{Workshops and teaching}
+\entry{2025}{CNSP 2025: Bridging complexity in neural dynamics}{online}{Led workshop tutorial on non-linear extensions of TRF analysis. Material: \href{https://github.com/Hugo-W/CNSP25_tutorial_HWeissbart}{\ttfamily github.com/Hugo-W/CNSP25\_tutorial\_HWeissbart}}
+\entry{2025}{Teaching assistant, NeuroAI}{Neuromatch Academy}{Audience: master's students, PhD students, postdocs.}
+\entry{2023}{Time-series analysis for neuroimaging}{MPI for Psycholinguistics}{Course creator and main teacher, PhD training course.}
+\entry{2023}{CuttingEEG Gardens}{Nijmegen}{Led seminar and tutorial on neural time-series analysis with linear models.}
+\entry{2016 -- 2019}{Teaching assistant, electromagnetism and mathematics}{Imperial College London}{Undergraduate.}
+
+\section{Supervision}
+\entry{2020 -- 2023}{Co-mentoring of PhD students Filiz Tezcan and Sophie Slaats}{MPI for Psycholinguistics, Nijmegen}{Conception, coding and analysis support, figures for publication (Tezcan et al., 2023, \emph{eLife}; Slaats et al., 2023, \emph{J.\ Neurosci.}).}
+\entry{2023}{Ryan Law, MSc}{Radboud University}{Decoding composition from MEG during naturalistic speech listening. Now PhD, Cambridge.}
+\entry{2021 -- 2022}{Navid Jabarimani, MSc}{Radboud University}{Syntactic abilities of variational autoencoders. Now PhD, Leiden University.}
+\entry{2018}{Karen Wendt, MSc}{Imperial College London}{CCA modelling for neural tracking of speech.}
+\entry{2016}{Marina Saiz-Alía, MSc}{Imperial College London}{EEG source reconstruction and the auditory oddball paradigm.}
+
+\section{Outreach}
+\entry{2019}{Imperial College Festival}{London}{A MIDI keyboard playing ``sounds of the brain'': brainstem responses phase-locked to the fundamental frequency, played back as notes.}
+\entry{2017}{SINES hackathon}{London}{Brain-wave and sound-art hackathon (AXNS Collective, Imperial College, Music Hackspace): music from MEG recordings.}
+\entry{2016}{Imperial College Festival}{London}{Closed-loop EEG BCI to fly a drone with alpha-band activity; featured at New Scientist Live.}
+
+\vfill
+{\ttfamily\scriptsize\color{dim}updated \today}
+\end{document}
