@@ -348,7 +348,6 @@ export function mountMetaballsGL(host) {
     window.removeEventListener("themechange", retheme);
     darkMq.removeEventListener?.("change", retheme);
     if (canvas) canvas.remove();
-    const flat = host.querySelector("canvas"); if (flat) flat.style.opacity = ""; // context lost mid-hover: show tier 1 again
     canvas = null; gl = null; prog = null; uni = {};
   }
 
@@ -377,13 +376,11 @@ export function mountMetaballsGL(host) {
       window.addEventListener("themechange", retheme);
       darkMq.addEventListener?.("change", retheme);
     }
-    canvas.style.opacity = "1"; // fade in, and fade the 2D isolines out under it
-    const flat = host.querySelector("canvas"); if (flat && flat !== canvas) { flat.style.transition = "opacity .3s"; flat.style.opacity = "0"; }
+    canvas.style.opacity = "1"; // fade in over the 2D isolines
     start();
   }
   function onLeave() {
     if (canvas) canvas.style.opacity = "0"; // fade out over the last presented frame
-    const flat = host.querySelector("canvas"); if (flat && flat !== canvas) flat.style.opacity = "";
     stop();                                 // rAF loop stopped: zero cost when not hovered
   }
   function onMove(e) {

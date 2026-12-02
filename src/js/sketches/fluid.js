@@ -164,6 +164,7 @@ function me(palette) {
   for (let i = 0; i < page.length; i++) page[i] = px[i * 4 + 3];
   // source map, in CSS px of the snapshot; starts as the identity
   let mx = new Float32Array(n), my = new Float32Array(n), mx0 = new Float32Array(n), my0 = new Float32Array(n);
+  const heat = new Float32Array(n); // accent amount per cell: follows local speed, cools back to grey
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { mx[j * cols + i] = (i + 0.5) * dc; my[j * cols + i] = (j + 0.5) * dc; }
   for (let b = 0; b < 6; b++) // gentle random impulse so it moves without input
     F.addForce(1 + Math.random() * vcols, 1 + Math.random() * vrows, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, 4);
@@ -245,14 +246,16 @@ function me(palette) {
         const X = (1 - fy) * ((1 - fx) * mx0[o0] + fx * mx0[o0 + 1]) + fy * ((1 - fx) * mx0[o1] + fx * mx0[o1 + 1]);
         const Y = (1 - fy) * ((1 - fx) * my0[o0] + fx * my0[o0 + 1]) + fy * ((1 - fx) * my0[o1] + fx * my0[o1 + 1]);
         mx[q] = X; my[q] = Y;
-        // colour: snapshot ink at the source. Ink turns accent with how far it
-        // has travelled (a memory of the stirring) and how fast it moves now.
+        // colour: snapshot ink at the source, warmed toward the accent where
+        // the fluid moves fast; the warmth cools back to grey over ~2-3 s, so
+        // only fresh stirring glows and there are gradients, not orange slabs.
+        const sp = (uu * uu + vv * vv) * 2.5, hq = heat[q] * 0.975;
+        heat[q] = sp > hq ? (sp > 0.8 ? 0.8 : sp) : hq;
         const sxp = X < w - 1 ? X | 0 : w - 1, syp = Y < h - 1 ? Y | 0 : h - 1;
         const a = page[syp * w + sxp] / 255, o = q * 4;
         if (a < 0.1) { p[o] = b0; p[o + 1] = b1; p[o + 2] = b2; }
         else {
-          const ddx = X - (i + 0.5) * dc, ddy = Y - (j + 0.5) * dc;
-          const m = Math.min(1, (ddx * ddx + ddy * ddy) * (1 / 900) + (uu * uu + vv * vv) * 0.3);
+          const m = heat[q];
           p[o] = b0 + (i0 + (a0 - i0) * m - b0) * a;
           p[o + 1] = b1 + (i1 + (a1 - i1) * m - b1) * a;
           p[o + 2] = b2 + (i2 + (a2 - i2) * m - b2) * a;
