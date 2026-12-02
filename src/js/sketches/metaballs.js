@@ -32,30 +32,24 @@ const SEGS = [
 ];
 
 // f: Float32Array(cols*rows) with samples at pixel (i*cell, j*cell);
-// balls: array of {x, y, r} in CSS px. Only each ball's bounding box
-// (radius r/sqrt(minIso)) is touched, which is what keeps this cheap.
-function fillField(f, cols, rows, cell, balls, n, minIso) {
+// balls: array of {x, y, r} in CSS px. Every ball contributes everywhere:
+// clipping each ball to a bounding box was cheaper but left steps in the
+// field exactly where balls merge (jagged junctions). ~60k ops per frame.
+function fillField(f, cols, rows, cell, balls, n) {
   f.fill(0);
-  const inv = 1 / Math.sqrt(minIso);
   for (let b = 0; b < n; b++) {
-    const x = balls[b].x, y = balls[b].y, r = balls[b].r;
-    const r2 = r * r, R = r * inv;
-    const i0 = Math.max(0, Math.floor((x - R) / cell)), i1 = Math.min(cols - 1, Math.ceil((x + R) / cell));
-    const j0 = Math.max(0, Math.floor((y - R) / cell)), j1 = Math.min(rows - 1, Math.ceil((y + R) / cell));
-    for (let j = j0; j <= j1; j++) {
-      const dy = j * cell - y, row = j * cols;
-      for (let i = i0; i <= i1; i++) {
-        const dx = i * cell - x;
-        f[row + i] += r2 / (dx * dx + dy * dy + 1e-6);
-      }
+    const x = balls[b].x, y = balls[b].y, r2 = balls[b].r * balls[b].r;
+    for (let j = 0; j < rows; j++) {
+      const dy = j * cell - y, dy2 = dy * dy + 1e-6, row = j * cols;
+      for (let i = 0; i < cols; i++) { const dx = i * cell - x; f[row + i] += r2 / (dx * dx + dy2); }
     }
   }
 }
 
 // One iso level: append line segments as x0,y0,x1,y1 quads into `seg` and
 // return the count. Edge crossings are linearly interpolated.
+const ex = new Float32Array(4), ey = new Float32Array(4); // scratch, reused
 function marchLevel(f, cols, rows, cell, iso, seg) {
-  const ex = new Float32Array(4), ey = new Float32Array(4);
   let n = 0;
   for (let j = 0; j < rows - 1; j++) {
     const r0 = j * cols, r1 = r0 + cols;
@@ -85,7 +79,7 @@ function marchLevel(f, cols, rows, cell, iso, seg) {
 }
 /* ── end tier 1 core ───────────────────────────────────────────────────── */
 
-export function metaballs({ cell = 8, count = 6 } = {}) {
+export function metaballs({ cell = 5, count = 6 } = {}) {
   const LEVELS = [ { v: 0.5, c: "faint" }, { v: 1.0, c: "fg" }, { v: 2.4, c: "accent" } ];
   let cols = 0, rows = 0, f = null, seg = null, P = [], B = [], all = [], pulse = null, clock = 0;
   const ptr = { x: 0, y: 0, r: 0 }, xb = { x: 0, y: 0, r: 0 };
@@ -129,7 +123,7 @@ export function metaballs({ cell = 8, count = 6 } = {}) {
         if (k <= 0) pulse = null;
         else { xb.x = pulse.x; xb.y = pulse.y; xb.r = 0.17 * m * k; all[n++] = xb; }
       }
-      fillField(f, cols, rows, cell, all, n, LEVELS[0].v);
+      fillField(f, cols, rows, cell, all, n);
       ctx.clearRect(0, 0, w, h);
       ctx.lineWidth = 1;
       for (const L of LEVELS) {
@@ -346,6 +340,7 @@ export function mountMetaballsGL(host) {
 
   function kill() { // give up on tier 2 for good; tier 1 is untouched
     dead = true; stop();
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
     ro.disconnect();
     host.removeEventListener("pointerenter", onEnter);
     host.removeEventListener("pointerleave", onLeave);

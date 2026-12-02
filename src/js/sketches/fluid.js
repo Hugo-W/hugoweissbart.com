@@ -46,8 +46,8 @@ export function makeFluid(cols, rows, { iters = 18, vort = 0.3, damp = 0.99 } = 
       for (let x = 1; x <= cols; x++) {
         const i = r + x;
         let bx = x - dt * u[i], by = y - dt * v[i];
-        if (bx < 0.5) bx = 0.5; else if (bx > cols - 0.5) bx = cols - 0.5;
-        if (by < 0.5) by = 0.5; else if (by > rows - 0.5) by = rows - 0.5;
+        if (bx < 0.5) bx = 0.5; else if (bx > cols + 0.5) bx = cols + 0.5;
+        if (by < 0.5) by = 0.5; else if (by > rows + 0.5) by = rows + 0.5;
         const x0 = bx | 0, y0 = by | 0, sx = bx - x0, sy = by - y0;
         const i00 = y0 * W + x0, i10 = i00 + 1, i01 = i00 + W, i11 = i01 + 1;
         f[i] = (1 - sx) * ((1 - sy) * tmp[i00] + sy * tmp[i01]) + sx * ((1 - sy) * tmp[i10] + sy * tmp[i11]);
@@ -98,7 +98,9 @@ export function makeFluid(cols, rows, { iters = 18, vort = 0.3, damp = 0.99 } = 
       const r = y * W;
       for (let x = 1; x <= cols; x++) {
         const i = r + x;
-        const dx = 0.5 * (curl[i + 1] - curl[i - 1]), dy = 0.5 * (curl[i + W] - curl[i - W]);
+        // gradient of |curl| (not curl): points towards vortex cores; the signed
+        // version injects energy forever and the whole picture keeps drifting
+        const dx = 0.5 * (Math.abs(curl[i + 1]) - Math.abs(curl[i - 1])), dy = 0.5 * (Math.abs(curl[i + W]) - Math.abs(curl[i - W]));
         const len = Math.sqrt(dx * dx + dy * dy) + 1e-5;
         u[i] += dt * vort * (dy / len) * curl[i];
         v[i] -= dt * vort * (dx / len) * curl[i];
@@ -139,7 +141,7 @@ const rgb = (css) => {
 
 // ── full-page easter egg: the page melts ───────────────────────────────
 export function fluidMe() {
-  if (document.getElementById("fluidme")) return; // guard against double start
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.getElementById("fluidme")) return; // guard against double start
   import("../lib/canvas.js").then(({ palette }) => me(palette)); // dynamic: keeps this module importable under node
 }
 
@@ -151,7 +153,10 @@ function me(palette) {
   const vc = 8, dc = 2; // velocity / map cell size in CSS px
   const vcols = Math.ceil(w / vc), vrows = Math.ceil(h / vc);
   const cols = Math.ceil(w / dc), rows = Math.ceil(h / dc), n = cols * rows;
-  const F = makeFluid(vcols, vrows, { iters: 14, vort: 0.25, damp: 0.99 });
+  // No vorticity confinement: it is an energy source, and even weak it keeps a
+  // slow residual flow alive forever (the whole page creeps). Stirring makes
+  // enough swirl by itself.
+  const F = makeFluid(vcols, vrows, { iters: 10, vort: 0, damp: 0.99 });
   const { W, u, v } = F, k = dc / vc; // velocity cells per map cell
   // page snapshot: alpha per CSS px
   const px = rasterPage(w, h).getContext("2d").getImageData(0, 0, w, h).data;
@@ -175,6 +180,7 @@ function me(palette) {
   btn.addEventListener("mouseenter", () => { btn.style.color = c.bg; btn.style.background = c.accent; });
   btn.addEventListener("mouseleave", () => { btn.style.color = c.dim; btn.style.background = c.bg; });
   let raf = 0, lx = -1, ly = -1, dead = false;
+  const darkMq = matchMedia("(prefers-color-scheme: dark)");
   const exit = () => {
     if (dead) return; dead = true;
     cancelAnimationFrame(raf);
@@ -182,6 +188,8 @@ function me(palette) {
     removeEventListener("pointermove", move);
     removeEventListener("pointerdown", down);
     removeEventListener("themechange", retheme);
+    darkMq.removeEventListener("change", retheme);
+    removeEventListener("resize", exit);
     cv.remove(); btn.remove();
   };
   const key = (e) => { if (e.key === "Escape") exit(); };
@@ -206,6 +214,8 @@ function me(palette) {
   addEventListener("pointermove", move);
   addEventListener("pointerdown", down);
   addEventListener("themechange", retheme);
+  darkMq.addEventListener("change", retheme);
+  addEventListener("resize", exit); // the snapshot is of the old viewport
   btn.addEventListener("click", exit);
   document.body.appendChild(cv); document.body.appendChild(btn);
 
@@ -235,11 +245,14 @@ function me(palette) {
         const X = (1 - fy) * ((1 - fx) * mx0[o0] + fx * mx0[o0 + 1]) + fy * ((1 - fx) * mx0[o1] + fx * mx0[o1 + 1]);
         const Y = (1 - fy) * ((1 - fx) * my0[o0] + fx * my0[o0 + 1]) + fy * ((1 - fx) * my0[o1] + fx * my0[o1 + 1]);
         mx[q] = X; my[q] = Y;
-        // colour: snapshot ink at the source; stirred ink tints toward the accent
-        const a = page[(Y | 0) * w + (X | 0)] / 255, o = q * 4;
+        // colour: snapshot ink at the source. Ink turns accent with how far it
+        // has travelled (a memory of the stirring) and how fast it moves now.
+        const sxp = X < w - 1 ? X | 0 : w - 1, syp = Y < h - 1 ? Y | 0 : h - 1;
+        const a = page[syp * w + sxp] / 255, o = q * 4;
         if (a < 0.1) { p[o] = b0; p[o + 1] = b1; p[o + 2] = b2; }
         else {
-          const m = Math.min(1, (uu * uu + vv * vv) * 0.05);
+          const ddx = X - (i + 0.5) * dc, ddy = Y - (j + 0.5) * dc;
+          const m = Math.min(1, (ddx * ddx + ddy * ddy) * (1 / 900) + (uu * uu + vv * vv) * 0.3);
           p[o] = b0 + (i0 + (a0 - i0) * m - b0) * a;
           p[o + 1] = b1 + (i1 + (a1 - i1) * m - b1) * a;
           p[o + 2] = b2 + (i2 + (a2 - i2) * m - b2) * a;

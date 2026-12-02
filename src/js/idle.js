@@ -8,7 +8,7 @@ const IDLE_MS = 45_000;
 let layer = null, s = null, timer = 0, typed = "";
 
 function start() {
-  if (layer || reduced) return;
+  if (layer || reduced || document.getElementById("fluidme") || document.getElementById("gol")) return;
   layer = document.createElement("canvas");
   layer.className = "idle";
   layer.setAttribute("aria-hidden", "true");
@@ -39,9 +39,10 @@ for (const ev of ["pointermove", "pointerdown", "wheel", "touchstart", "scroll"]
 window.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA") return poke();
+  if (e.key.length !== 1) return poke(); // arrows, modifiers, Backspace...
   typed = (typed + e.key).slice(-5).toLowerCase();
   if (typed.endsWith("flow")) { typed = ""; clearTimeout(timer); start(); return; }
-  if (typed === "fluid" && !reduced) { typed = ""; stop(); import("./sketches/fluid.js").then((m) => m.fluidMe()); return; }
+  if (typed === "fluid" && !reduced) { typed = ""; stop(); clearTimeout(timer); import("./sketches/fluid.js").then((m) => m.fluidMe()); return; }
   poke();
 });
 poke();

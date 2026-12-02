@@ -1,7 +1,7 @@
 // "game of life me": rasterise what is on screen (lib/raster.js), threshold it into cells and run Conway's Game of Life on the whole viewport
 // as a full-screen overlay. Esc or click to leave. Newborn cells in the accent.
 // Light on memory: two Uint8Arrays and one small ImageData, scaled by CSS.
-import { palette } from "../lib/canvas.js";
+import { palette, reduced } from "../lib/canvas.js";
 import { rasterPage } from "../lib/raster.js";
 
 const CELL = 3;
@@ -19,7 +19,7 @@ function snapshot(w, h) {
 }
 
 export function gameOfLifeMe() {
-  if (document.getElementById("gol")) return;
+  if (reduced || document.getElementById("gol")) return;
   const w = innerWidth, h = innerHeight;
   const { g: g0, cols, rows } = snapshot(w, h);
   let g = g0, n = new Uint8Array(g.length), born = new Uint8Array(g.length), gen = 0, last = 0, raf = 0;
@@ -51,15 +51,18 @@ export function gameOfLifeMe() {
     }
     [g, n] = [n, g]; gen++;
   };
-  const exit = () => { cancelAnimationFrame(raf); removeEventListener("keydown", key); cv.remove(); };
+  let dead = false, t0 = 0;
+  const exit = () => { dead = true; clearTimeout(t0); cancelAnimationFrame(raf); removeEventListener("keydown", key); removeEventListener("resize", exit); cv.remove(); };
   const key = (e) => { if (e.key === "Escape") exit(); };
   addEventListener("keydown", key);
+  addEventListener("resize", exit); // the snapshot is of the old viewport
   cv.addEventListener("click", exit);
   document.body.appendChild(cv);
   paint();
   const loop = (t) => {
+    if (dead) return;
     if (t - last > 90) { last = t; step(); paint(); }
     raf = requestAnimationFrame(loop);
   };
-  setTimeout(() => { raf = requestAnimationFrame(loop); }, 700); // let the page show for a beat first
+  t0 = setTimeout(() => { raf = requestAnimationFrame(loop); }, 700); // let the page show for a beat first
 }

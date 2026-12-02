@@ -7,7 +7,6 @@ import { radial } from "./sketches/radial.js";
 import { gameOfLifeMe } from "./sketches/life.js";
 import { ca } from "./sketches/ca.js";
 import { metaballs, mountMetaballsGL } from "./sketches/metaballs.js";
-import { fluidMe } from "./sketches/fluid.js";
 
 const SKETCHES = { flow: () => flow({ trail: 50 }), boids, dla, radial, ca, metaballs, "dla-center": () => dla({ seeds: "center", cell: 3 }) };
 
@@ -20,4 +19,4 @@ for (const host of document.querySelectorAll("[data-sketch]")) {
 }
 
 for (const a of document.querySelectorAll("[data-gol]")) a.addEventListener("click", (e) => { e.preventDefault(); gameOfLifeMe(); });
-for (const a of document.querySelectorAll("[data-fluid]")) a.addEventListener("click", (e) => { e.preventDefault(); fluidMe(); });
+for (const a of document.querySelectorAll("[data-fluid]")) a.addEventListener("click", (e) => { e.preventDefault(); import("./sketches/fluid.js").then((m) => m.fluidMe()); });
