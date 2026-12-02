@@ -21,11 +21,31 @@ export function rasterPage(w, h) {
       x.fillText(m[0], r.left, r.bottom - r.height * 0.22);
     }
   }
+  // Canvases may paint an opaque background (e.g. flow fades its trails with
+  // a bg fill), so their ink is measured as contrast against the page bg,
+  // not as alpha. Done on a separate layer, then composited.
+  const cc = document.createElement("canvas"); cc.width = w; cc.height = h;
+  const cx = cc.getContext("2d", { willReadFrequently: true });
+  let any = false;
   for (const el of document.querySelectorAll("canvas, .frame, hr, .site-head, .site-foot")) {
     const r = el.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > h) continue;
-    if (el.tagName === "CANVAS") { try { x.drawImage(el, r.left, r.top, r.width, r.height); } catch {} continue; }
+    if (r.bottom < 0 || r.top > h || el === cc) continue;
+    if (el.tagName === "CANVAS") { try { cx.drawImage(el, r.left, r.top, r.width, r.height); any = true; } catch {} continue; }
     x.lineWidth = 1.5; x.strokeRect(r.left, r.top, r.width, r.height);
+  }
+  if (any) {
+    const bgc = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    const one = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    one.fillStyle = bgc; one.fillRect(0, 0, 1, 1);
+    const [br, bgr, bb] = one.getImageData(0, 0, 1, 1).data;
+    const im = cx.getImageData(0, 0, w, h), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3] / 255;
+      const diff = (Math.abs(d[i] - br) + Math.abs(d[i + 1] - bgr) + Math.abs(d[i + 2] - bb)) / 3;
+      d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = Math.min(255, a * diff * 1.6);
+    }
+    cx.putImageData(im, 0, 0);
+    x.drawImage(cc, 0, 0);
   }
   return c;
 }

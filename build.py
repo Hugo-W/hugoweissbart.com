@@ -379,7 +379,7 @@ def build_lab():
                     canvas_frame("aggregate", "dla", "diffusion-limited aggregation", "click: new seed"),
                     canvas_frame("mandala", "radial", "radial beauty · 2020 sketch", "auto · click: next figure"),
                     canvas_frame("automaton", "ca", "elementary 1d cellular automata", "click: next rule"),
-                    canvas_frame("orbits", "orbit", "orbital mouse · 2020 sketch", "move: attract · click: relaunch"))
+                    canvas_frame("isosurface", "metaballs", "metaballs · marching squares", "hover: 3d · click: pulse"))
     lede = "<br>".join(esc(l) for l in meta.get("lede", [meta.get("summary", "")]))
     page("/lab/", "lab", head(esc(meta.get("title", "lab")), lede=lede)
          + sketches + frame("sketchbook", f'<div class="prose">{md(body)[0]}</div>'),

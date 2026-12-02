@@ -1,5 +1,6 @@
 // Hidden: leave the site alone for a while (or type "flow") and a noise flow
 // field slowly draws itself over the page. Any input lifts it.
+// Typing "fluid" melts the page into a fluid (loaded on demand).
 import { sketch, reduced } from "./lib/canvas.js";
 import { flow } from "./sketches/flow.js";
 
@@ -38,8 +39,9 @@ for (const ev of ["pointermove", "pointerdown", "wheel", "touchstart", "scroll"]
 window.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA") return poke();
-  typed = (typed + e.key).slice(-4).toLowerCase();
-  if (typed === "flow") { typed = ""; clearTimeout(timer); start(); return; }
+  typed = (typed + e.key).slice(-5).toLowerCase();
+  if (typed.endsWith("flow")) { typed = ""; clearTimeout(timer); start(); return; }
+  if (typed === "fluid" && !reduced) { typed = ""; stop(); import("./sketches/fluid.js").then((m) => m.fluidMe()); return; }
   poke();
 });
 poke();

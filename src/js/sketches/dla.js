@@ -5,7 +5,7 @@
 // appended in age order, so `inked` just walks forward); each frame is one
 // drawImage + the young cells + the walkers.
 export function dla({ cell = 4, walkers = 400, seeds = "floor" } = {}) {
-  let cols, rows, grid, age, ws, clock = 0, cells = [], hold = 0, bb, layer, lx, inked = 0;
+  let cols, rows, grid, age, ws, clock = 0, cells = [], hold = 0, full = false, bb, layer, lx, inked = 0;
   const idx = (x, y) => y * cols + x;
   const stick = (x, y) => { bb = [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x), Math.max(bb[3], y)]; grid[idx(x, y)] = 1; age[idx(x, y)] = ++clock; cells.push([x, y]); };
   // Spawn away from the crystal (outside its bounding box + margin); spawning
@@ -15,6 +15,7 @@ export function dla({ cell = 4, walkers = 400, seeds = "floor" } = {}) {
       const x = Math.floor(Math.random() * cols), y = Math.floor(Math.random() * rows * (seeds === "floor" ? 0.6 : 1));
       if (x < bb[0] - 4 || x > bb[2] + 4 || y < bb[1] - 4 || y > bb[3] + 4) return { x, y };
     }
+    full = true; // no free spawn space left: the crystal is done
     return { x: Math.floor(Math.random() * cols), y: 0 };
   };
   const init = (s) => {
@@ -22,7 +23,7 @@ export function dla({ cell = 4, walkers = 400, seeds = "floor" } = {}) {
     rows = Math.max(10, Math.floor(s.h / cell));
     grid = new Uint8Array(cols * rows);
     age = new Uint32Array(cols * rows);
-    cells = []; clock = 0; hold = 0; bb = [cols, rows, 0, 0]; inked = 0;
+    cells = []; clock = 0; hold = 0; full = false; bb = [cols, rows, 0, 0]; inked = 0;
     layer = document.createElement("canvas"); layer.width = s.canvas.width; layer.height = s.canvas.height;
     lx = layer.getContext("2d"); lx.setTransform(s.ctx.getTransform()); lx.fillStyle = s.colors.fg;
     if (seeds === "floor") for (let x = 0; x < cols; x += 9) stick(x, rows - 1);
@@ -62,7 +63,7 @@ export function dla({ cell = 4, walkers = 400, seeds = "floor" } = {}) {
       if (!hold) {
         const m = Math.max(4, Math.round(Math.min(cols, rows) * 0.06)), last = cells[cells.length - 1];
         const edge = seeds === "floor" ? last[1] < m : last[0] < m || last[1] < m || last[0] >= cols - m || last[1] >= rows - m;
-        if (edge || cells.length > cols * rows * 0.4) hold = 1;
+        if (edge || full || cells.length > cols * rows * 0.4) hold = 1;
       } else if (++hold > 70) { init(s); return; }
       const fade = hold > 30 ? 1 - (hold - 30) / 40 : 1;
       while (inked < cells.length && clock - age[idx(cells[inked][0], cells[inked][1])] > 120) {
