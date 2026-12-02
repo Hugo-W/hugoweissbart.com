@@ -2,7 +2,7 @@
 title: lab
 summary: Not in the menu. Small sketches in the spirit of Processing; move the pointer, click. Elsewhere on the site, try waiting, or typing "flow".
 ---
-The [front page](/) is a network of coupled oscillators (Kuramoto) whose hubs are the site sections.
+The [front page](/) is a network of coupled oscillators (Kuramoto) whose hubs are the site sections. Or, if you dare: <a href="#" data-gol>game of life me</a>.
 
 ### ideas queue
 

@@ -1,6 +1,6 @@
 // Radial beauty (ported from the 2020 p5 sketch): one slowly rotating pen
 // traces Lissajous-like figures; strokes are faint and accumulate into a
-// mandala. Click: next figure (clears).
+// mandala. Changes figure by itself every few seconds; click: next now.
 export function radial() {
   let set = 0, t = 0;
   const clear = (s) => { s.ctx.clearRect(0, 0, s.w, s.h); t = 0; };
@@ -36,7 +36,7 @@ export function radial() {
       }
       ctx.restore();
       ctx.globalAlpha = 1;
-      if (t > 12000) clear(s); // saturated: start a fresh figure
+      if (t > 2400) { set = (set + 1) % 3; clear(s); } // next figure (~6 s)
     },
   };
 }

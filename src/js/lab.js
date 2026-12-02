@@ -4,10 +4,10 @@ import { flow } from "./sketches/flow.js";
 import { boids } from "./sketches/boids.js";
 import { dla } from "./sketches/dla.js";
 import { radial } from "./sketches/radial.js";
-import { life } from "./sketches/life.js";
+import { gameOfLifeMe } from "./sketches/life.js";
 import { ca } from "./sketches/ca.js";
 
-const SKETCHES = { flow: () => flow({ trail: 50 }), boids, dla, radial, life, ca, "dla-center": () => dla({ seeds: "center", cell: 3 }) };
+const SKETCHES = { flow: () => flow({ trail: 50 }), boids, dla, radial, ca, "dla-center": () => dla({ seeds: "center", cell: 3 }) };
 
 for (const host of document.querySelectorAll("[data-sketch]")) {
   const make = SKETCHES[host.dataset.sketch];
@@ -15,3 +15,5 @@ for (const host of document.querySelectorAll("[data-sketch]")) {
   const canvas = host.querySelector("canvas") || host.appendChild(document.createElement("canvas"));
   sketch(canvas, { ...make(), target: host });
 }
+
+for (const a of document.querySelectorAll("[data-gol]")) a.addEventListener("click", (e) => { e.preventDefault(); gameOfLifeMe(); });
