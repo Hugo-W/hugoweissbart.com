@@ -1,8 +1,11 @@
 ---
 title: lab
-summary: Not in the menu. Small sketches in the spirit of Processing; move the pointer, click. Elsewhere on the site, try waiting, or typing "flow".
+summary: "Random pattern and regular noise. Small stock of personal ideas and wand-err."
+lede:
+  - random pattern and regular noise
+  - Small stock of personal ideas and wand-err.
 ---
-The [front page](/) is a network of coupled oscillators (Kuramoto) whose hubs are the site sections. Or, if you dare: <a href="#" data-gol>game of life me</a>.
+Not in the menu. Small sketches in the spirit of Processing: move the pointer, click. The [front page](/) is a network of coupled oscillators (Kuramoto) whose hubs are the site sections. Elsewhere on the site, try waiting, or typing "flow". Or, if you dare: <a href="#" data-gol>game of life me</a>.
 
 ### ideas queue
 
