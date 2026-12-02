@@ -10,4 +10,4 @@ The [front page](/) is a network of coupled oscillators (Kuramoto) whose hubs ar
 - **Kuramoto on a connectome**: swap the random small-world graph on the home page for a real structural connectivity matrix. Same dynamics, real topology.
 - **Shader fields**: a GLSL noise field driven by an EEG/MEG envelope, as a slow background on one page.
 - **TRF playground**: done, see the [TRF explorer](/tutorials/trfs/trf_app/). Next: multivariate features and cross-validated λ.
-- **More old sketches**: Game of Life, radial patterns, sound visualiser.
+- **More old sketches**: sound visualiser, 2D fluid, collisions.

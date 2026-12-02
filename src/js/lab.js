@@ -3,8 +3,11 @@ import { sketch } from "./lib/canvas.js";
 import { flow } from "./sketches/flow.js";
 import { boids } from "./sketches/boids.js";
 import { dla } from "./sketches/dla.js";
+import { radial } from "./sketches/radial.js";
+import { life } from "./sketches/life.js";
+import { ca } from "./sketches/ca.js";
 
-const SKETCHES = { flow: () => flow({ trail: 50 }), boids, dla, "dla-center": () => dla({ seeds: "center", cell: 3 }) };
+const SKETCHES = { flow: () => flow({ trail: 50 }), boids, dla, radial, life, ca, "dla-center": () => dla({ seeds: "center", cell: 3 }) };
 
 for (const host of document.querySelectorAll("[data-sketch]")) {
   const make = SKETCHES[host.dataset.sketch];

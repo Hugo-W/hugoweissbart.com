@@ -376,7 +376,10 @@ def build_lab():
     sketches = grid("three",
                     canvas_frame("flow field", "flow", "perlin flow · trails", "move: vortex · click: reseed"),
                     canvas_frame("flock", "boids", "boids · reynolds 1987", "move: predator · click: scatter"),
-                    canvas_frame("aggregate", "dla", "diffusion-limited aggregation", "click: new seed"))
+                    canvas_frame("aggregate", "dla", "diffusion-limited aggregation", "click: new seed"),
+                    canvas_frame("mandala", "radial", "radial beauty · 2020 sketch", "click: next figure"),
+                    canvas_frame("life", "life", "conway's game of life", "click/drag: draw cells"),
+                    canvas_frame("automaton", "ca", "elementary 1d cellular automata", "click: next rule"))
     page("/lab/", "lab", head(esc(meta.get("title", "lab")), lede=esc(meta.get("summary", "")))
          + sketches + frame("sketchbook", f'<div class="prose">{md(body)[0]}</div>'),
          meta.get("summary", ""), scripts=MODULE.format("lab.js", VERSION))
