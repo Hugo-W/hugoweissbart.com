@@ -378,7 +378,8 @@ def build_lab():
                     canvas_frame("flock", "boids", "boids · reynolds 1987", "move: predator · click: scatter"),
                     canvas_frame("aggregate", "dla", "diffusion-limited aggregation", "click: new seed"),
                     canvas_frame("mandala", "radial", "radial beauty · 2020 sketch", "auto · click: next figure"),
-                    canvas_frame("automaton", "ca", "elementary 1d cellular automata", "click: next rule"))
+                    canvas_frame("automaton", "ca", "elementary 1d cellular automata", "click: next rule"),
+                    canvas_frame("orbits", "orbit", "orbital mouse · 2020 sketch", "move: attract · click: relaunch"))
     page("/lab/", "lab", head(esc(meta.get("title", "lab")), lede=esc(meta.get("summary", "")))
          + sketches + frame("sketchbook", f'<div class="prose">{md(body)[0]}</div>'),
          meta.get("summary", ""), scripts=MODULE.format("lab.js", VERSION))
